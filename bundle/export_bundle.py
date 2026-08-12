@@ -134,8 +134,19 @@ def main(args: Args) -> None:
         max_token_len=int(model.max_token_len),
         discrete_state_input=bool(model.discrete_state_input),
     )
+    # `phase_style` became a required part of the payload in contract 1.2.0, when the
+    # category family was added alongside the destination one, and this call was not
+    # updated with it -- so exporting has been raising TypeError ever since and nobody
+    # noticed, because no bundle had been cut since. It is read from the shipped
+    # contract rather than defaulted: the two families produce different task strings
+    # from the same episodes, and guessing here would ship a manifest describing a
+    # prompt set the checkpoint never saw.
+    shipped_phase_style = shipped.get("phase_style")
+    if not shipped_phase_style:
+        _fail("shipped contract has no phase_style — reconvert with a current converter")
     problems = verify_contract(
-        shipped, shipped.get("prompt_style", ""), shipped.get("reference_layout") or {}, tok
+        shipped, shipped.get("prompt_style", ""), shipped.get("reference_layout") or {}, tok,
+        phase_style=shipped_phase_style,
     )
     if problems:
         _fail("contract disagrees with the live config:\n    " + "\n    ".join(problems))
@@ -162,6 +173,7 @@ def main(args: Args) -> None:
             f"config={list(model.image_keys)} — the sequence length changed, reconvert"
         )
 
+    _E7_SLOTS = ("base_0_rgb", "left_wrist_0_rgb", "right_wrist_0_rgb")
     out = args.out
     if out.exists():
         if not args.force:
@@ -173,6 +185,7 @@ def main(args: Args) -> None:
         shipped["prompt_style"],
         shipped.get("reference_layout") or {},
         tok,
+        phase_style=shipped_phase_style,
         image_keys=tuple(model.image_keys),
         action_dim=int(model.action_dim),
         action_horizon=int(model.action_horizon),
@@ -215,10 +228,20 @@ def main(args: Args) -> None:
         },
         "control": {"fps": 16, "dt_ms": 62.5, "chunk_seconds": int(model.action_horizon) / 16},
     }
+    # The loader reads checkpoint_dir/"assets"/asset_id/norm_stats.json --
+    # policy_config.py:62 -> checkpoints.py:111 -> normalize.py:143 -- so the file goes
+    # under the asset id, not at the bundle root and not under the config name. A copy
+    # at the root was what this wrote before, and `create_trained_policy` would have
+    # raised FileNotFoundError on the robot rather than degrading quietly.
+    ns_dir = out / "assets" / repo_id
+    ns_dir.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(norm, ns_dir / "norm_stats.json")
+    manifest["norm_stats_path_in_bundle"] = f"assets/{repo_id}/norm_stats.json"
+    manifest["bundle_entries"] = ["model.safetensors", "config.json",
+                                  f"assets/{repo_id}/norm_stats.json", "manifest.json"]
     (out / "manifest.json").write_text(
         json.dumps(manifest, indent=2, ensure_ascii=False), encoding="utf-8"
     )
-    shutil.copy2(norm, out / "norm_stats.json")
     for extra in ("e7_context.json", "tasks.jsonl"):
         if (meta_dir / extra).is_file():
             shutil.copy2(meta_dir / extra, out / extra)
@@ -229,6 +252,30 @@ def main(args: Args) -> None:
         print(f"  copying PyTorch bundle from {torch_dir} …")
         shutil.copy2(torch_dir / "model.safetensors", out / "model.safetensors")
         shutil.copy2(torch_dir / "config.json", out / "config.json")
+
+    # Everything the two machines have to agree on, asserted here rather than left to
+    # a reader. The slot assignment is the one that fails silently: base/left_wrist/
+    # right_wrist are positional names, the third is the label camera, and a tree that
+    # orders them differently serves a working model perfectly wrong inputs.
+    print("\n  contract:")
+    for label, got, want in (
+        ("image slots", tuple(model.image_keys), _E7_SLOTS),
+        ("label slot is 3rd", model.image_keys[2] if len(model.image_keys) > 2 else None,
+         "right_wrist_0_rgb"),
+        ("discrete_state_input", bool(model.discrete_state_input), True),
+        ("max_token_len", int(model.max_token_len), 200),
+        ("action_dim", int(model.action_dim), 32),
+        ("action_horizon", int(model.action_horizon), 16),
+        ("sequence length", 256 * len(model.image_keys) + int(model.max_token_len)
+         + int(model.action_horizon), 984),
+        ("phase style", shipped_phase_style, "category"),
+        ("norm_stats keys", tuple(sorted(json.loads(
+            (ns_dir / "norm_stats.json").read_text())["norm_stats"])), ("actions", "state")),
+    ):
+        ok = got == want
+        print(f"    {'OK  ' if ok else 'FAIL'} {label:<22} {got}")
+        if not ok:
+            _fail(f"{label}: bundle says {got!r}, contract says {want!r}")
 
     size = sum(f.stat().st_size for f in out.rglob("*") if f.is_file()) / 1e9
     print(f"\nBundle written: {out}  ({size:.2f} GB)")
