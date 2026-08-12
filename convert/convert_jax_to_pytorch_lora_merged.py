@@ -85,8 +85,10 @@ def merge_lora_into_base(flat_params: dict) -> dict:
     print(f"Detected suffix: {suffix!r}")
 
     n_merged = 0
-    # Attention: 3 einsums per layer block (all 18 layers stacked in axis 0).
-    for name in ("attn_vec_einsum_1", "kv_einsum_1", "q_einsum_1"):
+    # Attention: the two that CAN be folded. attn_vec_einsum is deliberately absent --
+    # see `extract_attn_vec_lora_per_layer` for why folding it loses 73% of what it
+    # learned, and where the missing part shows up.
+    for name in ("kv_einsum_1", "q_einsum_1"):
         ok = _merge_pair(
             flat_params,
             f"llm/layers/attn/{name}/w{suffix}",
@@ -114,6 +116,48 @@ def merge_lora_into_base(flat_params: dict) -> dict:
         for k in leftover_lora[:10]:
             print(f"   {k}")
     return flat_params
+
+
+_EXPERT_PT_PREFIX = "paligemma_with_expert.gemma_expert.model.layers"
+
+
+def extract_attn_vec_lora_per_layer(flat_params: dict) -> dict[str, torch.Tensor]:
+    """Carry the output-projection adapter across as a runtime adapter, not a merge.
+
+    Every other adapter here folds into its base weight exactly: q_einsum merges to
+    1.4e-15. This one does not, and merging it anyway is silent -- the resulting weight
+    matches on both sides, because both sides computed the same wrong thing.
+
+    JAX applies it as two einsums that each contract the head axis:
+
+        BTNH,NHL->BTL      the heads collapse into one rank-L vector
+        BTL,NLD->BTD       and every head's B reads that same vector
+
+    which couples the heads. Folding gives W + A@B per head and keeps them separate.
+    Measured on layer 0 of the E7 action expert: the runtime adapter moves the output by
+    0.059 and the folded form reproduces 0.016 of it. The missing 73% is an error in the
+    attention output of every block, and eighteen of them compound into a 27.6%
+    divergence in the velocity field with the amplitude down to 0.88 -- which then
+    collapses further through the ten Euler steps of the flow.
+
+    Stacked as (layers, N, H, L) and (layers, N, L, D); sliced per layer here to match
+    the per-layer PyTorch parameters that apply them.
+    """
+    suffix = _detect_suffix(flat_params)
+    out: dict[str, torch.Tensor] = {}
+    a_key = f"llm/layers/attn/attn_vec_einsum_1/lora_a{suffix}"
+    b_key = f"llm/layers/attn/attn_vec_einsum_1/lora_b{suffix}"
+    if a_key not in flat_params or b_key not in flat_params:
+        print("  [attn-vec-lora] absent; nothing to carry")
+        return out
+    A = flat_params.pop(a_key)
+    B = flat_params.pop(b_key)
+    for i in range(A.shape[0]):
+        out[f"{_EXPERT_PT_PREFIX}.{i}.self_attn.o_lora_a"] = torch.from_numpy(np.array(A[i]))
+        out[f"{_EXPERT_PT_PREFIX}.{i}.self_attn.o_lora_b"] = torch.from_numpy(np.array(B[i]))
+    print(f"  [attn-vec-lora] kept as a runtime adapter: {A.shape[0]} layers, "
+          f"a{tuple(A.shape[1:])} b{tuple(B.shape[1:])}")
+    return out
 
 
 # PyTorch state_dict prefix for SigLIP encoder layers (matches PI0Pytorch).
@@ -170,6 +214,7 @@ def slice_initial_orbax_checkpoint_with_lora(
     paligemma_flat = traversals.flatten_mapping(params["PaliGemma"], sep="/")
     print(f"Loaded {len(paligemma_flat)} paligemma flat keys.")
     paligemma_flat = merge_lora_into_base(paligemma_flat)
+    attn_vec_lora_pt_params = extract_attn_vec_lora_per_layer(paligemma_flat)
     vision_lora_pt_params: dict[str, torch.Tensor] = {}
     if vision_lora_layer_range is not None:
         vision_lora_pt_params = extract_vision_lora_per_layer(paligemma_flat, vision_lora_layer_range)
@@ -178,6 +223,7 @@ def slice_initial_orbax_checkpoint_with_lora(
         "paligemma_params": paligemma_flat,
         "projection_params": params,
         "vision_lora_pt_params": vision_lora_pt_params,
+        "attn_vec_lora_pt_params": attn_vec_lora_pt_params,
     }
 
 
@@ -236,7 +282,9 @@ def convert_pi0_checkpoint_with_lora_merge(
 
     pi0_model = openpi.models_pytorch.pi0_pytorch.PI0Pytorch(model_config)
     vision_lora_pt_params = initial_params.get("vision_lora_pt_params", {})
-    all_params = {**paligemma_params, **gemma_params, **projection_params, **vision_lora_pt_params}
+    attn_vec_lora_pt_params = initial_params.get("attn_vec_lora_pt_params", {})
+    all_params = {**paligemma_params, **gemma_params, **projection_params,
+                  **vision_lora_pt_params, **attn_vec_lora_pt_params}
     missing, unexpected = pi0_model.load_state_dict(all_params, strict=False)
     if unexpected:
         print(f"unexpected keys ({len(unexpected)}): {unexpected[:5]}{'...' if len(unexpected)>5 else ''}")
