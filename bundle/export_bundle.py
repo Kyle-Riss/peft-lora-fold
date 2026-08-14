@@ -194,6 +194,13 @@ def main(args: Args) -> None:
         # Written down because the JAX checkpoint and the deployable bundle are
         # different shapes, and only one of them loads on the robot.
         "bundle_format": "pytorch_lora_merged",
+        # Which rule folded the action expert's output-projection adapter. The ordinary
+        # W + A@B is wrong for it -- that operator's LoRA sums over the head axis twice,
+        # so folding per-head drops the cross terms and keeps 27% of what it contributes.
+        # Correct is to sum B over heads first: dW = A @ (sum_n B). Bundles built either
+        # way have identical keys, so strict loading cannot tell them apart; the robot's
+        # start-up gate checks this string instead. A bundle without it predates the fix.
+        "attn_vec_merge": "head_summed",
         "bundle_entries": ["model.safetensors", "config.json", "norm_stats.json", "manifest.json"],
         "config_name": args.config_name,
         "exp_name": args.exp_name,

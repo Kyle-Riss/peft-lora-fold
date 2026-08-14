@@ -82,7 +82,8 @@ def _letters_only(eqn: str) -> str:
     return "".join(seen.setdefault(c, next(spare)) if c.isdigit() else c for c in eqn)
 
 
-def fold_delta(eqn: str, A: np.ndarray, B: np.ndarray, scaling: float = 1.0) -> np.ndarray:
+def fold_delta(eqn: str, A: np.ndarray, B: np.ndarray, scaling: float = 1.0,
+               axes: tuple[int, int] = (-2, -1)) -> np.ndarray:
     """The weight delta equivalent to running this adapter, derived from its equation.
 
     ``W + scaling * (A @ B)`` is the rule everyone reaches for, and for most adapters it
@@ -103,11 +104,11 @@ def fold_delta(eqn: str, A: np.ndarray, B: np.ndarray, scaling: float = 1.0) -> 
     A leading layer axis is carried through when present -- checkpoints stack the blocks.
     """
     eqn = _letters_only(eqn)
-    eqn_a, eqn_b = openpi.models.lora.make_lora_eqns(eqn)
+    eqn_a, eqn_b = openpi.models.lora.make_lora_eqns(eqn, axes)
     _, rhs_a, _ = re.match("(.*),(.*)->(.*)", eqn_a).groups()
     _, rhs_b, _ = re.match("(.*),(.*)->(.*)", eqn_b).groups()
     _, rhs, _ = re.match("(.*),(.*)->(.*)", eqn).groups()
-    orphan = openpi.models.lora.orphan_axes(eqn)
+    orphan = openpi.models.lora.orphan_axes(eqn, axes)
 
     keep = "".join(c for c in rhs_b if c not in orphan)
     if orphan:
