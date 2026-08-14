@@ -22,11 +22,16 @@ from convert_jax_to_pytorch_lora_merged import fold_delta, _letters_only
 import openpi.models.lora as lora
 
 # eqn, weight labels, LoRA axes, what the orphan set should come out as
+# The single list both this file and lora_fold_proposition_test.py measure, so the two
+# cannot report different counts of the same thing. Six are openpi's own adapters; the
+# other nine do not occur in it.
 FAMILY = [
     # --- no orphan: the shapes openpi has, and some it does not
     ("BTD,NDH->BTNH",        (-2, -1), "openpi q: extra label is a batch index"),
-    ("BTF,FD->BTD",          (-2, -1), "plain matmul, no extra label"),
-    ("BTD,GDF->GBTF",        (-2, -1), "extra label batched into the output"),
+    ("BSD,2KDH->2BSKH",      (-2, -1), "openpi kv"),
+    ("BSD,3KDH->3BSKH",      (-2, -1), "openpi qkv"),
+    ("BTF,FD->BTD",          (-2, -1), "openpi ffn linear: plain matmul"),
+    ("BTD,GDF->GBTF",        (-2, -1), "openpi ffn gating: extra label batched out"),
     ("BTD,GKDF->GKBTF",      (-2, -1), "two batched extra labels"),
     # --- one orphan
     ("BTNH,NHD->BTD",        (-2, -1), "openpi attn_vec: extra label contracted"),
@@ -83,7 +88,9 @@ for eqn, axes, note in FAMILY:
     total += n
     print(f"{eqn:<22}{str(axes):>8}{str(sorted(orphan) or '-'):>10}{n:>7}{worst:>11.2e}   {note}")
 
-print(f"\n{total} cases over {len(FAMILY)} equation topologies, "
+print(f"\n{total} cases over {len(FAMILY)} equation topologies "
+      f"({sum(1 for _, _, n in FAMILY if n.startswith(chr(111)+chr(112)+chr(101)+chr(110)+chr(112)+chr(105)))} from openpi, "
+      f"{sum(1 for _, _, n in FAMILY if not n.startswith(chr(111)+chr(112)+chr(101)+chr(110)+chr(112)+chr(105)))} synthetic), "
       f"{len({tuple(sorted(lora.orphan_axes(_letters_only(q), a))) for q, a, _ in FAMILY})} distinct orphan sets")
 print(f"failures above 1e-5: {len(failed)}")
 for f in failed[:8]:
