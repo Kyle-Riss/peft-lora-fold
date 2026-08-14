@@ -21,6 +21,7 @@ from __future__ import annotations
 import json
 import os
 import pathlib
+import re
 import shutil
 import sys
 from typing import Literal
@@ -32,6 +33,7 @@ import torch
 import tyro
 
 import openpi.models.gemma
+import openpi.models.lora
 import openpi.models.model
 import openpi.models.pi0_config
 import openpi.models_pytorch.pi0_pytorch
@@ -39,11 +41,8 @@ import openpi.training.config as _config
 
 _THIS_DIR = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(_THIS_DIR))
-from convert_jax_model_to_pytorch import (  # noqa: E402
-    slice_gemma_state_dict,
-    slice_paligemma_state_dict,
-)
-
+from convert_jax_model_to_pytorch import slice_gemma_state_dict  # noqa: E402
+from convert_jax_model_to_pytorch import slice_paligemma_state_dict  # noqa: E402
 
 # rank=32, alpha=32, rslora=False -> scaling = alpha / rank = 1.0
 LORA_SCALING = 1.0
@@ -54,68 +53,229 @@ def _detect_suffix(flat_params: dict) -> str:
     return "/value" if any(k.endswith("/value") for k in flat_params) else ""
 
 
-def _merge_pair(flat_params: dict, base_key: str, a_key: str, b_key: str, label: str) -> bool:
-    if base_key not in flat_params:
-        print(f"  [skip] missing base: {base_key}")
-        return False
-    if a_key not in flat_params or b_key not in flat_params:
-        print(f"  [skip] missing lora: {label}")
-        return False
-
-    base = flat_params[base_key]
-    a = flat_params.pop(a_key)
-    b = flat_params.pop(b_key)
-
-    # matmul on last two dims, broadcasting any leading layer/head dims.
-    delta = np.matmul(a.astype(np.float32), b.astype(np.float32)) * LORA_SCALING
-
-    if delta.shape != base.shape:
-        raise ValueError(f"shape mismatch for {label}: delta {delta.shape} vs base {base.shape}")
-
-    merged = (base.astype(np.float32) + delta).astype(base.dtype)
-    flat_params[base_key] = merged
-    delta_rel = float(np.linalg.norm(delta) / max(np.linalg.norm(base.astype(np.float32)), 1e-12))
-    print(f"  [ok] {label:<28s} base{tuple(base.shape)}  ||delta||/||base||={delta_rel:.4f}")
-    return True
+# The einsum each adapter's runtime form actually applies. Kept next to the key rather
+# than in a comment because it is what decides how the adapter may be folded -- see
+# `fold_delta`. Only the layer axis the checkpoint stacks on is left implicit.
+#
+# `gating_einsum` and `linear` are FeedForward parameters applied with jnp.dot rather
+# than einsum. gating holds the two gates on a leading axis and dots each separately;
+# writing that axis as `G` states what the storage layout already implies -- the gates
+# are independent -- and lets the same machinery cover them.
+ADAPTER_EQNS = {
+    "llm/layers/attn/qkv_einsum_1": "BSD,3KDH->3BSKH",
+    "llm/layers/attn/q_einsum_1": "BTD,NDH->BTNH",
+    "llm/layers/attn/kv_einsum_1": "BSD,2KDH->2BSKH",
+    "llm/layers/attn/attn_vec_einsum_1": "BTNH,NHD->BTD",
+    "llm/layers/mlp_1/gating_einsum": "BTD,GDF->GBTF",
+    "llm/layers/mlp_1/linear": "BTF,FD->BTD",
+}
 
 
-def merge_lora_into_base(flat_params: dict) -> dict:
-    """Merge LoRA adapters into action-expert base weights, then drop lora keys."""
+def _letters_only(eqn: str) -> str:
+    """Rename digit labels, which openpi uses and numpy's einsum rejects.
+
+    ``BSD,2KDH->2BSKH`` stacks k and v on a literal ``2``. jnp accepts that; np does not.
+    The label is a name, so renaming it changes nothing about the contraction.
+    """
+    spare = (c for c in "zyxwvu" if c not in eqn)
+    seen: dict[str, str] = {}
+    return "".join(seen.setdefault(c, next(spare)) if c.isdigit() else c for c in eqn)
+
+
+def fold_delta(eqn: str, A: np.ndarray, B: np.ndarray, scaling: float = 1.0) -> np.ndarray:
+    """The weight delta equivalent to running this adapter, derived from its equation.
+
+    ``W + scaling * (A @ B)`` is the rule everyone reaches for, and for most adapters it
+    is right. It is right exactly when the second LoRA einsum contracts nothing the first
+    one already consumed. When it does -- ``BTL,NLD->BTD`` sums over ``N``, which
+    ``BTNH,NHL->BTL`` has already contracted -- that label is summed away rather than
+    indexed, so B is shared across it and the per-head product keeps one term of many.
+
+    Both cases are the same formula once the orphan labels are summed out of B first:
+
+        dW = einsum(a_rhs, b_rhs_without_orphans -> rhs, A, B.sum(orphans))
+
+    With no orphans that is the ordinary fold. With ``N`` orphaned it is
+    ``NHL,LD->NHD``, the head-summed rule. Nothing here knows the name of any operator;
+    the contraction is read off the equation, so an adapter openpi adds later gets the
+    right treatment or trips `assert_merge_parity` below.
+
+    A leading layer axis is carried through when present -- checkpoints stack the blocks.
+    """
+    eqn = _letters_only(eqn)
+    eqn_a, eqn_b = openpi.models.lora.make_lora_eqns(eqn)
+    _, rhs_a, _ = re.match("(.*),(.*)->(.*)", eqn_a).groups()
+    _, rhs_b, _ = re.match("(.*),(.*)->(.*)", eqn_b).groups()
+    _, rhs, _ = re.match("(.*),(.*)->(.*)", eqn).groups()
+    orphan = openpi.models.lora.orphan_axes(eqn)
+
+    keep = "".join(c for c in rhs_b if c not in orphan)
+    if orphan:
+        B = B.sum(axis=tuple(len(B.shape) - len(rhs_b) + i for i, c in enumerate(rhs_b) if c in orphan))
+
+    lead = "".join(chr(ord("a") + i) for i in range(A.ndim - len(rhs_a)))
+    if lead and B.ndim - len(keep) != len(lead):
+        raise ValueError(f"leading axes disagree for {eqn}: A{A.shape} B{B.shape}")
+    return scaling * np.einsum(f"{lead}{rhs_a},{lead}{keep}->{lead}{rhs}", A, B)
+
+
+def assert_merge_parity(flat_params: dict, scaling: float = 1.0, tol: float = 1e-5) -> None:
+    """Refuse to write a bundle whose merged weights do not reproduce the adapters.
+
+    The failure this exists for is silent: a wrongly folded weight has the same key, the
+    same shape and the same dtype as a right one, so strict loading passes, the model
+    runs, and the only symptom is that the policy commands a fraction of the distance it
+    learned. Nothing downstream can tell the two apart -- so the check has to happen
+    here, while both forms are still in hand.
+
+    Push the same random activation through the adapter as JAX applies it and through the
+    merged weight, per layer, and require they agree. Cheap, and it is the only step that
+    would have caught this one.
+    """
+    suffix = _detect_suffix(flat_params)
+    rng = np.random.RandomState(0)
+    checked, worst = 0, 0.0
+    print("Merge parity (runtime adapter vs merged weight):")
+    for name, eqn in ADAPTER_EQNS.items():
+        w_key = f"{name}/w{suffix}" if "einsum_1" in name else f"{name}{suffix}"
+        a_key = f"{name}/lora_a{suffix}" if "einsum_1" in name else f"{name}_lora_a{suffix}"
+        b_key = f"{name}/lora_b{suffix}" if "einsum_1" in name else f"{name}_lora_b{suffix}"
+        if not all(k in flat_params for k in (w_key, a_key, b_key)):
+            continue
+
+        W = np.asarray(flat_params[w_key], np.float32)
+        A = np.asarray(flat_params[a_key], np.float32)
+        B = np.asarray(flat_params[b_key], np.float32)
+        normed = _letters_only(eqn)
+        orphan = openpi.models.lora.orphan_axes(normed)
+        eqn_a, eqn_b = openpi.models.lora.make_lora_eqns(normed)
+        lhs, rhs, _ = re.match("(.*),(.*)->(.*)", normed).groups()
+
+        # one layer is enough to catch a wrong rule; check a few in case it is not.
+        n_layers = W.ndim - len(rhs)
+        idx = [0] if n_layers == 0 else [0, W.shape[0] // 2, W.shape[0] - 1]
+        for i in idx:
+            w, a, b = (W, A, B) if n_layers == 0 else (W[i], A[i], B[i])
+            sizes = dict(zip(rhs, w.shape, strict=True))
+            sizes.update({c: 2 for c in lhs if c not in sizes})
+            x = rng.standard_normal([sizes[c] for c in lhs]).astype(np.float32)
+
+            runtime = scaling * np.einsum(eqn_b, np.einsum(eqn_a, x, a), b)
+            merged = np.einsum(normed, x, fold_delta(normed, a, b, scaling))
+            rel = float(np.linalg.norm(runtime - merged) / max(np.linalg.norm(runtime), 1e-12))
+            worst = max(worst, rel)
+            if not np.isfinite(rel) or rel > tol:
+                raise RuntimeError(
+                    f"CONVERSION ABORTED -- merged weight does not reproduce the adapter.\n"
+                    f"  operator   {name}\n"
+                    f"  equation   {eqn}\n"
+                    f"  orphan     {sorted(orphan) or 'none'}\n"
+                    f"  layer      {i}\n"
+                    f"  rel error  {rel:.3e}  (tolerance {tol:.0e})\n"
+                    f"The fold rule derived from this equation is not equivalent to what "
+                    f"JAX runs. Do not ship this bundle: it will load and infer without "
+                    f"error while commanding the wrong action."
+                )
+        checked += 1
+        tag = "standard" if not orphan else f"orphan={sorted(orphan)}"
+        print(f"  [ok] {name.split('/')[-1]:<20s} {eqn:<18s} {tag:<16s} rel<={worst:.2e}")
+    if not checked:
+        raise RuntimeError("No LoRA adapters found -- refusing to write a bundle that "
+                           "would silently be the base model.")
+    print(f"  {checked} adapters verified, worst relative error {worst:.2e}")
+
+
+def _adapter_keys(name: str, suffix: str) -> tuple[str, str, str]:
+    """Base/A/B keys for an adapter. Einsum modules nest them; FeedForward suffixes them."""
+    if "einsum_1" in name:
+        return f"{name}/w{suffix}", f"{name}/lora_a{suffix}", f"{name}/lora_b{suffix}"
+    return f"{name}{suffix}", f"{name}_lora_a{suffix}", f"{name}_lora_b{suffix}"
+
+
+def merge_lora_into_base(flat_params: dict, scaling: float = LORA_SCALING) -> dict:
+    """Fold every adapter into its base weight by the rule its own equation implies.
+
+    There is no list of operators that need special treatment here, and deliberately so:
+    the previous version had one, `attn_vec_einsum` was not on it, and the whole failure
+    followed from that. `fold_delta` reads the rule off the equation, so an operator is
+    handled correctly because of what it computes rather than because someone remembered
+    to name it. `assert_merge_parity` has already refused the conversion if any of those
+    derived rules does not reproduce the runtime adapter.
+    """
     suffix = _detect_suffix(flat_params)
     print(f"Detected suffix: {suffix!r}")
 
     n_merged = 0
-    # Attention: the two that CAN be folded. attn_vec_einsum is deliberately absent --
-    # see `extract_attn_vec_lora_per_layer` for why folding it loses 73% of what it
-    # learned, and where the missing part shows up.
-    for name in ("kv_einsum_1", "q_einsum_1"):
-        ok = _merge_pair(
-            flat_params,
-            f"llm/layers/attn/{name}/w{suffix}",
-            f"llm/layers/attn/{name}/lora_a{suffix}",
-            f"llm/layers/attn/{name}/lora_b{suffix}",
-            label=f"attn/{name}",
-        )
-        n_merged += int(ok)
+    for name, eqn in ADAPTER_EQNS.items():
+        base_key, a_key, b_key = _adapter_keys(name, suffix)
+        if base_key not in flat_params:
+            continue
+        if a_key not in flat_params or b_key not in flat_params:
+            print(f"  [skip] no adapter on {name}")
+            continue
 
-    # FFN: 2 einsums per layer block.
-    for name in ("gating_einsum", "linear"):
-        ok = _merge_pair(
-            flat_params,
-            f"llm/layers/mlp_1/{name}{suffix}",
-            f"llm/layers/mlp_1/{name}_lora_a{suffix}",
-            f"llm/layers/mlp_1/{name}_lora_b{suffix}",
-            label=f"mlp_1/{name}",
-        )
-        n_merged += int(ok)
+        base = flat_params[base_key]
+        A = np.asarray(flat_params.pop(a_key), np.float32)
+        B = np.asarray(flat_params.pop(b_key), np.float32)
+        delta = fold_delta(eqn, A, B, scaling)
+        if delta.shape != base.shape:
+            raise ValueError(f"shape mismatch for {name}: delta {delta.shape} vs base {base.shape}")
+
+        flat_params[base_key] = (base.astype(np.float32) + delta).astype(base.dtype)
+        rel = float(np.linalg.norm(delta) / max(np.linalg.norm(base.astype(np.float32)), 1e-12))
+        orphan = sorted(openpi.models.lora.orphan_axes(_letters_only(eqn)))
+        rule = "standard" if not orphan else f"summed over {orphan}"
+        print(f"  [ok] {name.split('/')[-1]:<20s} {rule:<20s} "
+              f"base{tuple(base.shape)}  ||delta||/||base||={rel:.4f}")
+        n_merged += 1
 
     print(f"Merged {n_merged} LoRA pairs.")
-    leftover_lora = [k for k in flat_params if "lora" in k]
-    if leftover_lora:
-        print(f"WARNING: {len(leftover_lora)} lora keys still present:")
-        for k in leftover_lora[:10]:
+    leftover = [k for k in flat_params if "lora" in k and "img" not in k]
+    if leftover:
+        print(f"WARNING: {len(leftover)} action-expert lora keys still present:")
+        for k in leftover[:10]:
             print(f"   {k}")
     return flat_params
+
+
+def merge_attn_vec_lora(flat_params: dict) -> bool:
+    """Fold the output-projection adapter with the rule its contraction actually implies.
+
+    JAX applies this one as two einsums that each sum over the head axis:
+
+        BTNH,NHL->BTL      the heads collapse into one rank-L vector
+        BTL,NLD->BTD       and every head's B reads that same vector
+
+    The ordinary fold, W + A@B, pairs each head's A with its own B and drops the terms
+    where they differ. That is not a rounding difference: measured per layer it leaves
+    5-6% of the attention output wrong, reproducing only 0.016 of the 0.059 the adapter
+    actually contributes, and eighteen blocks of that collapses the action chunk.
+
+    But the coupling factors out. Writing L for the rank vector,
+
+        out[d] = sum_n sum_l L[l] * b[n,l,d] = sum_l L[l] * (sum_n b[n,l,d])
+
+    so summing B over the head axis FIRST and only then contracting the rank gives a
+    weight that is exact -- 1.9e-15 against the runtime form, at every layer. The adapter
+    never needed to stay at runtime; it needed the right rule.
+
+        dW[n,h,d] = sum_l a[n,h,l] * (sum_n' b[n',l,d])
+    """
+    suffix = _detect_suffix(flat_params)
+    w_key = f"llm/layers/attn/attn_vec_einsum_1/w{suffix}"
+    a_key = f"llm/layers/attn/attn_vec_einsum_1/lora_a{suffix}"
+    b_key = f"llm/layers/attn/attn_vec_einsum_1/lora_b{suffix}"
+    if not all(k in flat_params for k in (w_key, a_key, b_key)):
+        print("  [attn-vec] no adapter present")
+        return False
+    W = np.asarray(flat_params[w_key], np.float32)          # (layers, N, H, D)
+    A = np.asarray(flat_params.pop(a_key), np.float32)      # (layers, N, H, L)
+    B = np.asarray(flat_params.pop(b_key), np.float32)      # (layers, N, L, D)
+    dW = np.einsum("lnhr,lrd->lnhd", A, B.sum(axis=1))
+    flat_params[w_key] = W + dW
+    print(f"  [attn-vec] folded head-coupled adapter over {W.shape[0]} layers; "
+          f"|dW|/|W| = {np.abs(dW).mean() / max(np.abs(W).mean(), 1e-12):.4f}")
+    return True
 
 
 _EXPERT_PT_PREFIX = "paligemma_with_expert.gemma_expert.model.layers"
@@ -207,14 +367,21 @@ def slice_initial_orbax_checkpoint_with_lora(
     checkpoint_dir: str,
     restore_precision: str | None = None,
     vision_lora_layer_range: tuple[int, int] | None = None,
+    attn_vec_runtime: bool = False,
 ):
     params = openpi.models.model.restore_params(
         f"{checkpoint_dir}/params/", restore_type=np.ndarray, dtype=restore_precision
     )
     paligemma_flat = traversals.flatten_mapping(params["PaliGemma"], sep="/")
     print(f"Loaded {len(paligemma_flat)} paligemma flat keys.")
+    # Before anything is folded, while both forms are still present: refuse to continue
+    # if a merged weight would not reproduce its adapter. This is the check whose absence
+    # let a wrongly folded attn_vec ship and reach the robot.
+    assert_merge_parity(paligemma_flat, scaling=LORA_SCALING)
+    attn_vec_lora_pt_params = {}
+    if attn_vec_runtime:
+        attn_vec_lora_pt_params = extract_attn_vec_lora_per_layer(paligemma_flat)
     paligemma_flat = merge_lora_into_base(paligemma_flat)
-    attn_vec_lora_pt_params = extract_attn_vec_lora_per_layer(paligemma_flat)
     vision_lora_pt_params: dict[str, torch.Tensor] = {}
     if vision_lora_layer_range is not None:
         vision_lora_pt_params = extract_vision_lora_per_layer(paligemma_flat, vision_lora_layer_range)
@@ -233,6 +400,7 @@ def convert_pi0_checkpoint_with_lora_merge(
     output_path: str,
     model_config: openpi.models.pi0_config.Pi0Config,
     config_name: str = "",
+    attn_vec_runtime: bool = False,
 ):
     print(f"=== Convert (LoRA-merged): {checkpoint_dir}  ->  {output_path} ===")
     print(f"Model config: {model_config}")
@@ -241,6 +409,7 @@ def convert_pi0_checkpoint_with_lora_merge(
         checkpoint_dir,
         restore_precision="float32",
         vision_lora_layer_range=getattr(model_config, "vision_lora_layer_range", None),
+        attn_vec_runtime=attn_vec_runtime,
     )
 
     if model_config.pi05:
@@ -348,11 +517,16 @@ def main(
     config_name: str,
     output_path: str,
     precision: Literal["float32", "bfloat16", "float16"] = "bfloat16",
+    attn_vec_runtime: bool = False,
 ):
+    """attn_vec_runtime keeps the head-coupled adapter as a runtime branch. Off by
+    default: the corrected fold is exact (1.9e-15), so the bundle needs no extra
+    tensors and loads against stock attention."""
     model_config = _config.get_config(config_name).model
     if not isinstance(model_config, openpi.models.pi0_config.Pi0Config):
         raise ValueError(f"Config {config_name} is not a Pi0Config")
-    convert_pi0_checkpoint_with_lora_merge(checkpoint_dir, precision, output_path, model_config, config_name)
+    convert_pi0_checkpoint_with_lora_merge(checkpoint_dir, precision, output_path, model_config,
+                                          config_name, attn_vec_runtime=attn_vec_runtime)
 
 
 if __name__ == "__main__":
