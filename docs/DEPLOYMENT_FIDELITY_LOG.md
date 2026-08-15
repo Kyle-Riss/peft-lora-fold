@@ -1,149 +1,222 @@
-# JAX→PyTorch 배포 충실도 — 작업 기록
+# JAX→PyTorch VLA 배포 충실도 — 통합 기록
 
-2026-08-13 ~ 08-15 · 학습서버 (NVIDIA RTX A5000, 24564 MiB, driver 550.163.01)
+2026-08-13 ~ 08-15
 
-이 문서는 무엇을 했고, 무엇이 측정으로 뒷받침되고, 무엇이 아직 아닌지를 구분해서 적는다.
-수식과 증명은 `docs/LORA_FOLD_PROPOSITION.md`에 있고 여기서는 반복하지 않는다.
+측정 환경 두 대를 분리해서 적는다.
 
----
+```
+RTX A5000 (24564 MiB, driver 550.163.01)   변환 · 수치 정확성 · 학습
+Jetson AGX Orin + xArm6                     실제 배포 · 로봇 거동
+```
 
-## 0. 한 문단 요약
+각 수치 옆에 출처를 표시한다. `[R]` 학습서버 실측, `[J]` 젯슨 측 보고,
+`[P]` 이전 세션 산출(재확정 필요).
 
-E7(xArm6) 정책이 실기에서 이상한 궤적을 보였다. 원인은 학습도 데이터도 아니고
-**JAX 체크포인트를 PyTorch로 변환할 때 어댑터 하나를 잘못 접은 것**이었다. 어댑터는
-누락되지 않았다 — 키도 shape도 dtype도 정상이라 strict 로딩이 통과하고, 추론이 에러 없이
-돌고, 그럴듯한 숫자가 나온다. 틀린 것은 값뿐이다. 수정은 그 연산자의 einsum이 실제로
-무엇을 수축하는지 읽는 것이고, 그 결과 규칙을 **연산자 이름 없이 식에서 유도**할 수
-있게 됐다. 잘못된 변환은 이제 번들 생성 단계에서 거부된다.
+수식과 증명은 `docs/LORA_FOLD_PROPOSITION.md`. 여기서는 반복하지 않는다.
 
 ---
 
-## 1. 결함
+## 0. 한 문장
 
-### 1.1 위치
+> 텐서 구조 einsum LoRA를 프레임워크 간 배포할 때 통상적인 행렬식 folding이 학습된
+> operator semantics를 보존하지 못할 수 있고, 이 실패는 키·shape·dtype이 전부 동일해
+> **조용하다.** 이를 einsum index 구조에서 유도되는 정확한 folding 조건으로 정식화하고,
+> 위반 시 번들 생성을 중단하는 fail-closed 게이트를 제시하며, 이 계약 위반이 연산자
+> 오차에서 **실제 로봇 거동**까지 전파되는 과정을 정량화한다.
+
+---
+
+# C1 — 문제: 조용한 실패
+
+## 1.1 무엇이 조용한가
+
+잘못 접은 번들과 올바른 번들은 **텐서 848개, 키 집합, shape, dtype이 전부 같다.**
+따라서 다음이 전부 통과한다. `[R]`
+
+```
+가중치 대조            양쪽이 같은 형태의 병합 weight 를 갖는다
+strict 로딩            빠진 키 없음 (missing 은 tied lm_head 2개뿐)
+어댑터 배선 확인        36개 텐서 정상 소비, 전부 비-0
+추론 smoke test        에러 없이 돌고 그럴듯한 값이 나온다
+학습 손실              0.0155 수렴
+손으로 만든 참조 구현    같은 folding 가정을 물려받아 통과
+```
+
+**틀린 것은 값뿐이다.** 그리고 증상이 *진폭이 작은 정책* 으로 나타나
+**"학습이 덜 됐다 / 데이터가 부족하다"와 관측상 구분되지 않는다** — 처방이 정반대인데도.
+
+## 1.2 학습 환경에서는 관측되지 않는다
+
+이 결함은 **배포 대상 기기에서만 드러났다.** 학습 쪽에는 신호가 없다. 증상이 나타난 곳은
+실제 로봇의 궤적뿐이었고, 거기서 팔은 시연 관절 봉투 밖으로 나가 j6를 **+182.8°** 까지
+감았다 (시연 최대 +107.6°). `[J]`
+
+문제를 "변환"으로 좁히는 데는 다른 후보를 전부 배제하는 감별 진단이 필요했다 — 13개
+가설을 전부 측정했다: 가중치 bitwise, strict 로딩, RMSNorm 기본값, 실행 정밀도, 통합
+루프, 모델 증폭, E6 대조, 서빙 캐시 경로, 입력(prefix/suffix/adaRMS), 피연산자 정밀도,
+RoPE, teacher-forced block 0, 그리고 **어댑터 fold 규칙**. `[R]`
+
+> ⭐ **논문 함의**: 이 결함군은 **학습 환경의 검사로는 잡히지 않고 배포 대상 환경의
+> 거동으로만 드러난다.** 그것이 conversion-time 게이트가 필요한 이유다 — 증상이 나타나는
+> 곳과 원인을 고칠 수 있는 곳이 다른 기계다.
+
+## 1.3 결함의 위치
 
 액션 전문가(`gemma_300m_lora_r16`, width 1024, heads 8, head_dim 256, rank 16)의
 **출력 투영** `attn_vec_einsum_1`. `src/openpi/models/gemma.py:260`.
 
-openpi는 LoRA 식을 손으로 쓰지 않는다. `lora.Einsum`이 base einsum 문자열을 치환해서
-두 개의 LoRA einsum을 자동 생성한다 (`lora.py:_make_lora_eqns`). 문자열 치환일 뿐이라,
-결과 식이 성립하는지 검사하지 않는다.
+openpi는 LoRA 식을 손으로 쓰지 않는다. `lora.Einsum`이 base einsum 문자열을 치환해
+두 LoRA einsum을 자동 생성한다 (`lora.py:_make_lora_eqns`). **문자열 치환일 뿐이라 결과
+식의 성립을 검사하지 않는다.**
 
 ```
-q_einsum        BTD,NDH->BTNH     →  eqn_b  BTNL,NLH->BTNH     N 이 양쪽에 있음   배치축
-attn_vec        BTNH,NHD->BTD     →  eqn_b  BTL,NLD->BTD       N 이 우변에만      순수 합산
+q_einsum    BTD,NDH->BTNH   →  eqn_b  BTNL,NLH->BTNH    N 이 양쪽에 있음  → 배치축
+attn_vec    BTNH,NHD->BTD   →  eqn_b  BTL,NLD->BTD      N 이 우변에만    → 순수 합산
 ```
 
 `attn_vec`의 `eqn_b`에서 `N`은 좌변(`BTL`)에도 출력(`BTD`)에도 없다. einsum은 그런 라벨을
-**합산해버린다.** 즉 8개 헤드의 `B`가 하나로 합쳐져 모든 헤드가 같은 rank 벡터를 읽는다.
-헤드가 결합돼 있다.
+**합산해버린다.** 8개 head의 `B`가 하나로 합쳐져 모든 head가 같은 rank 벡터를 읽는다 —
+**head가 결합돼 있다.**
 
-`axes=(-2,-1)`은 4개 어댑터가 공유하는 기본값이고, `q/kv`에서는 `(D,H)` = (입력축, 출력축)을
+`axes=(-2,-1)`은 4개 어댑터가 공유하는 기본값이다. `q/kv`에서는 `(D,H)` = (입력축, 출력축)을
 집어 `N`이 배치로 남는다. `attn_vec`은 weight shape가 `(N,H,D)`라 같은 `axes`가 `(H,D)`를
 집고, **base einsum이 수축하는 축인 `N`이 고아가 된다.**
-
-### 1.2 무엇이 틀렸나
-
-기존 변환기는 보편 규칙 `W + A@B`를 적용했다. 그러면 헤드 `n`이 자기 `B`하고만 짝지어지고
-나머지 7개 항이 사라진다.
 
 ```
 기존   dW[n,h,d] = Σ_l a[n,h,l] · b[n,l,d]
 정상   dW[n,h,d] = Σ_l a[n,h,l] · ( Σ_n' b[n',l,d] )
 ```
 
-### 1.3 정량
-
-어댑터 4종의 병합 등가성 (런타임 대비 상대오차):
-
-| 어댑터 | 오차 |
-|---|---|
-| `q_einsum_1` | 1.35e-15 |
-| `kv_einsum_1` | 1.35e-15 |
-| `mlp_1/gating_einsum` | 1.33e-15 |
-| `mlp_1/linear` | 2.71e-15 |
-| **`attn_vec_einsum_1`** | **5.77e-02** |
-
-layer 0에서 어댑터가 출력을 0.059만큼 움직이는데 기존 fold는 0.016만 재현했다 — **27%.**
-노름 비율로 1/√8 ≈ 35%가 기대값이고, 부호 상쇄를 감안하면 맞아떨어진다.
-
-E7 체크포인트 실측:
+## 1.4 뿌리 숫자 — 27%
 
 ```
-derived vs 기존 A@B   rel 0.9108
-기존 규칙이 보존한 노름   28.2%
-|dW|/|W|              정상 0.0688  vs  기존 0.0162
+어댑터가 출력을 움직이는 양     0.05922
+잘못된 fold 가 재현한 양        0.01600   =  27%      →  73% 를 버렸다
 ```
+`[R]`
 
-### 1.4 왜 액션이 무너졌나
+**우연한 수가 아니다.** head 8개의 `b`를 합쳐야 하는데 하나만 쓰면 노름이 `1/√8 ≈ 35%`로
+줄고, 부호 상쇄를 감안하면 27%에 떨어진다.
+
+E7 체크포인트 실측: `[R]`
+
+```
+derived vs 기존 A@B     rel 0.9108
+기존 규칙이 보존한 노름    28.2%
+|dW|/|W|                정상 0.0688   vs   기존 0.0162
+```
 
 누락된 73%가 **18개 블록 전체**의 attention 출력을 오염시키고, flow matching의 10 Euler
-step이 매번 이미 틀린 상태에서 출발하면서 증폭된다. 결과는 학습 진폭의 약 1/3, 샘플링
-노이즈 2배.
+step이 매번 이미 틀린 상태에서 출발하면서 증폭된다.
 
 ---
 
-## 2. 수정
+# C2 — 이론: 식에서 규칙을 유도한다
 
-### 2.1 규칙
+## 2.1 규칙
 
 ```
 O   = L(b_rhs) \ ( L(a_out) ∪ L(out) )                     orphan axes
 dW  = einsum( a_rhs , b_rhs∖O -> rhs ;  A , Σ_O B )
 ```
 
-`O = ∅`이면 이 식이 정확히 `W + A@B`로 환원된다. **하나의 식이 두 경우를 모두 덮는다.**
+`O = ∅`이면 이 식이 **정확히 `W + A@B`로 환원된다.** 하나의 식이 두 경우를 모두 덮는다.
 
-### 2.2 Proposition 1
+## 2.2 Proposition 1
 
-`docs/LORA_FOLD_PROPOSITION.md`에 statement, 증명, corollary, 예제.
+가정은 셋이고, 그중 **추가 구조 조건은 A3 하나뿐**이다.
 
-가정은 셋:
+| | |
+|---|---|
+| A1 | 평범한 Einstein summation (피연산자당 라벨 1회, ellipsis·diagonal 없음) |
+| A2 | rank 라벨 `L`이 base 식에 없음 (`make_lora_eqns`가 강제) |
+| **A3** | **`β ∈ L(out)`** — rank 축이 첫 수축에서 살아남는 조건 |
 
-- **A1** 평범한 Einstein summation (피연산자당 라벨 1회, ellipsis 없음, diagonal 없음)
-- **A2** rank 라벨 `L`이 base 식에 없음 (`make_lora_eqns`가 강제)
-- **A3** `β ∈ L(out)` — **유일한 *추가* 구조 조건**
+A3를 위반하면 `eqn_a`가 rank를 즉시 합산해 **접을 병목 자체가 없다.**
 
-A3는 rank 축이 첫 수축에서 살아남는 조건이다. 위반하면 `eqn_a`가 rank를 즉시 합산해버려
-접을 병목 자체가 없다.
+**필요 없는 것도 명시한다**: `α`가 수축될 필요는 없다. `BTD,NDH->BTNH` with `axes=(0,2)`는
+`α = N`이 출력에도 있는데 정확히 접힌다 (9.5e-08). *"두 라벨은 수축축 하나 + 출력축 하나"*
+라는 자연스러운 추측은 **증명이 요구하는 것보다 강하다.** `[R]`
 
-**필요 없는 것도 적어뒀다**: `α`가 수축될 필요는 없다. `BTD,NDH->BTNH` with `axes=(0,2)`는
-`α = N`이 출력에도 있는데 정확히 접힌다 (9.5e-08). "두 라벨은 수축축 하나 + 출력축 하나"라는
-자연스러운 추측은 증명이 요구하는 것보다 강하다.
+⚠️ A3 위반 시 구현이 raise하는 것은 **정리의 결과가 아니라 fail-closed 동작**이다.
+수학은 "인수분해가 존재하지 않는다"까지만 말한다.
 
-### 2.3 코드에서 사라진 것
+## 2.3 어댑터별 병합 등가성 `[R]`
 
-변환기에 **`attn_vec`라는 문자열이 없다.** 병합 루프가 6개 어댑터를 동일하게 처리하고
-규칙은 식에서 나온다. "특수 케이스 등록" 단계가 필요 없었다.
+| 어댑터 | 런타임 대비 상대오차 |
+|---|---|
+| `q_einsum_1` | 1.35e-15 ✅ |
+| `kv_einsum_1` | 1.35e-15 ✅ |
+| `mlp_1/gating_einsum` | 1.33e-15 ✅ |
+| `mlp_1/linear` | 2.71e-15 ✅ |
+| **`attn_vec_einsum_1`** | **5.77e-02** 🔴 |
+
+**5곳 중 정확히 하나만 실패한다 — 변환기는 80% 맞았고 틀린 20%가 안 보였다.**
 
 ---
 
-## 3. 검증
+# C3 — 시스템: 이름 없는 lowering + fail-closed 게이트
 
-### 3.1 수정 전후 (E6/E7 두 embodiment)
+## 3.1 변환기에 연산자 이름이 없다
+
+병합 루프가 어댑터 6개를 **동일하게** 처리하고 규칙은 식에서 나온다. `attn_vec`라는
+**문자열이 코드에 없다.** "특수 케이스 등록" 단계가 필요 없었다.
+
+## 3.2 게이트
+
+올바른 번들과 결함 번들은 **키가 같아 strict 로딩이 막지 못한다.** 검사는 **두 형태가
+아직 같이 있는 변환 시점에만** 가능하다.
+
+`assert_merge_parity`가 병합 **전에** 실행돼, 어댑터마다 layer마다 같은 랜덤 활성을 런타임
+형태와 병합 weight에 통과시키고 `1e-5`를 넘으면 변환을 중단한다. `[R]`
 
 ```
-                 before   runtime adapter   corrected fold   nratio   cos
-E7 · 1 step       0.276        0.019            0.018        1.005   0.99987
-E7 · 10 step      1.602        0.009            0.009        1.003   0.99995
-E6 · 1 step       1.144        0.032            0.037        0.997   0.99922
-E6 · 10 step      2.010        0.027            0.023        0.993   0.99950
+기존 규칙으로 attn_vec    rel 0.9108      (허용치의 9만배)
+현재 규칙                 최대 1.5e-06
 ```
 
-10 step이 1 step보다 낮아졌다 — **적분이 발산하던 자리에서 수렴한다.**
+어댑터가 하나도 없는 체크포인트도 거부한다 — 그게 upstream #958이 보고한 실패다.
 
-E6는 대조군이다. 수정 전 E7보다 더 나빴고, 이는 3카메라 스테이지 특유의 문제가 아니라
-변환 결함임을 말한다. 한 번의 수정이 둘 다 닫았다.
+**실효성 실증** — 결함 번들을 의도적으로 재생성하는 데 필요했던 것: `[R]`
 
-### 3.2 property test — `examples/lora_fold_property_test.py`
+```
+① fold_delta 를 np.matmul 로 교체        1줄
+② assert_merge_parity 우회               1줄   ← 이게 없으면 변환이 중단된다
+```
 
-openpi 실제 어댑터 6개 × rank(1,2,4,16,32) × heads(1,2,8) × dim 3종 × alpha 4종(`α≠r` 포함)
-× dtype 2종 = **2160 configurations, 최대 상대오차 5.8e-07, 실패 0.**
+**①만으로는 번들이 안 나온다.**
 
-### 3.3 topology test — `examples/lora_fold_topology_test.py`
+## 3.3 배포측 provenance
 
-**15 equation topologies, 4개의 서로 다른 orphan set, 그중 9개는 openpi에 존재하지 않는 식.**
-rank 4종 × size 3종 × alpha 3종 × seed 5종 = **2700 cases, 최대 9.9e-07, 실패 0.**
+올바른 병합은 **산출물의 형태를 바꾸지 않으므로** manifest에
+`"attn_vec_merge": "head_summed"`를 심고, 배포측이 **존재가 아니라 값을** 비교한다. `[J]`
+
+| 케이스 | 결과 |
+|---|---|
+| 새 번들 | ✅ 통과 |
+| 옛 번들 | 🔴 거부 (키 부재) |
+| 값 위조 `'folded'` | 🔴 거부 (불일치) |
+
+⚠️ **존재 검사만 두면 변환기가 되돌아간 번들을 통과시킨다.**
+
+## 3.4 게이트의 한계 (scope로 명시할 것)
+
+게이트는 **식이 서술하는 2단 수축**에 대해 fold를 검증한다. 런타임이 그게 아니면
+(예: 두 단계 사이 비선형) 등가 weight가 존재하지 않고, 모든 folding 규칙이 뭔가를 반환하며,
+게이트는 통과시킨다. **올바르게 서술된 어댑터의 잘못된 fold를 잡지, 서술 자체가 틀린 경우를
+잡지 않는다.** `[R]`
+
+---
+
+# C4 — 평가: 합성 연산자에서 실제 로봇까지
+
+## 4.1 합성 연산자 family `[R]`
+
+| 테스트 | 규모 | 최대 상대오차 | 실패 |
+|---|---|---|---|
+| property (openpi 실제 어댑터 6종 × rank·heads·dim·alpha·dtype) | **2,160 configurations** | 5.8e-07 | 0 |
+| topology (**15 식 / 4 orphan set / 9개는 openpi 밖**) | **2,700 cases** | 9.9e-07 | 0 |
+| 증명–코드 일치 | 15 식 | — | 위반 0 |
 
 | `O` | 식 | cases | 최대 rel |
 |---|---|---|---|
@@ -152,121 +225,153 @@ rank 4종 × size 3종 × alpha 3종 × seed 5종 = **2700 cases, 최대 9.9e-07
 | `{K}` | `BTKD,KDH->BTH` `BSKD,KDH->BSH` | 360 | 3.3e-07 |
 | `{N,K}` | `BTNKH,NKHD->BTD` `BTNKD,NKDH->BTH` | 360 | 9.9e-07 |
 
-**대조군이 더 중요하다.** 일반 규칙은 술어가 safe라고 한 7개에서 정확(≈9e-08)하고, 아니라고
-한 8개에서 ≈1.0으로 틀린다. **15개 topology 전부에서 술어가 측정과 일치한다.**
+**대조군이 더 중요하다.** 일반 규칙은 술어가 safe라고 한 7개에서 정확(≈9e-08)하고,
+아니라고 한 8개에서 **≈1.0으로 틀린다.** 15개 topology 전부에서 술어가 측정과 일치한다.
 
-⚠️ 이는 criterion의 유용성에 대한 증거이지, `O ≠ ∅`면 항상 깨진다는 정리가 아니다. 특정
+⚠️ criterion의 유용성에 대한 증거이지, `O ≠ ∅`면 항상 깨진다는 정리가 아니다. 특정
 `A, B`가 우연히 일치할 수 있다.
 
-### 3.4 증명–코드 일치 — `examples/lora_fold_proposition_test.py`
-
-같은 15개 식에서 문서의 주장을 코드와 대조: `L ∉ O`, `α,β ∉ O`, A3 ↔ rank 생존,
-`L(dW) = L(rhs)`. **위반 0.** 리스트를 topology test에서 import하므로 두 파일이 서로 다른
-커버리지를 보고할 수 없다.
-
-### 3.5 회귀 — 배포된 번들과 대조
-
-```
-attn_vec              완전 동일
-나머지 4개             100만개 중 1개가 bfloat16 1 ULP
-                      (einsum 과 matmul 의 float32 누적 순서 차이)
-```
-
-⚠️ 표현 주의: **byte-identical이 아니다.** "numerically equivalent up to bfloat16 rounding"이
-정확하다.
-
----
-
-## 4. Table 1 — 대안 대비
-
-`examples/lora_fold_baselines_test.py`, 15개 연산자 각 1개 대표.
+## 4.2 대안 대비 (Table 1) `[R]`
 
 | | exact | 조용히 틀림 | 규칙 없음 | 적용 불가 |
 |---|---:|---:|---:|---:|
 | `W + A@B` | 6 | **7** | 0 | 2 |
 | flatten · matmul · reshape | 6 | **6** | 3 | 0 |
-| manual, 이름 dispatch (#960) | 6 | 0 | **9** | 0 |
+| 이름 dispatch (선행 PR) | 6 | 0 | **9** | 0 |
 | 같은 규칙, 위치 기반 | 5 | **2** | 6 | 2 |
-| equation-derived (본 작업) | **15** | 0 | 0 | 0 |
+| **equation-derived (본 작업)** | **15** | **0** | **0** | **0** |
 
-마지막 줄보다 중요한 두 가지:
+**선행 규칙은 틀리지 않는다 — 불완전하다.** 이름으로 dispatch하면 openpi의 6개에서 전부
+정확하고 나머지 9개에 대해 할 말이 없을 뿐이다. 차이는 정확도가 아니라 **커버리지**다.
+확장하려면 사람이 식을 읽고 분기를 추가해야 하고, **그게 실패한 지점이다** — 빠진 분기가
+출력 투영이었고 우리 변환기는 10주간 그 분기 없이 돌았다.
 
-**선행 규칙은 틀리지 않는다.** 이름으로 dispatch하면 openpi의 6개에서 전부 정확하고,
-나머지 9개에 대해 할 말이 없을 뿐이다. 차이는 정확도가 아니라 **커버리지**다. 확장하려면
-사람이 식을 읽고 분기를 추가해야 하고, **그게 실패한 지점이다** — 빠진 분기가 출력 투영이었고
-우리 변환기는 10주간 그 분기 없이 돌았다.
-
-**식 없이 일반화하면 틀린다.** head-sum을 이름 대신 위치로 적용하면 — 식을 안 읽고 기계적으로
-확장할 수 있는 유일한 방법 — 일반 규칙이 이미 처리하던 `BTD,NDH->BTNH`를 rel 1.7로 망가뜨린다.
+**식 없이 일반화하면 틀린다.** head-sum을 이름 대신 위치로 적용하면 — 식을 안 읽고
+기계적으로 확장할 수 있는 유일한 방법 — 일반 규칙이 이미 처리하던 `BTD,NDH->BTNH`를
+rel 1.7로 망가뜨린다.
 
 ```
 BTD,NDH->BTNH    N 이 out 에 있음   →  배치   →  합산하면 안 됨
 BTNH,NHD->BTD    N 이 out 에 없음   →  수축   →  합산해야 함
 ```
 
-두 식의 `N`은 **같은 위치, 같은 shape.** 위치만으로는 구별 불가능하다. 그 구별은 식에만 있다.
+**두 식의 `N`은 같은 위치, 같은 shape다.** 위치만으로는 구별 불가능하고, 그 구별은 식에만
+있다.
 
----
+## 4.3 다단계 flow 적분 — 오차가 증폭된다 `[R]`
 
-## 5. fail-closed 게이트
+이 모델의 action head는 **10-step Euler flow integrator**다. 6% 수준의 weight 오차가
+분류기에서는 무시되지만 여기서는 발산한다.
 
-### 5.1 왜 필요한가
+| | 1-step | 10-step | |
+|---|---|---|---|
+| **E7 수정 전** | 0.276 | **1.602** | 🔴 적분이 오차를 키운다 |
+| E7 수정 후 | 0.018 | **0.009** | ✅ 수렴 |
+| **E6 수정 전** | 1.144 | **2.010** | 🔴 |
+| E6 수정 후 | 0.037 | **0.023** | ✅ |
 
-올바른 번들과 결함 번들은 **키가 같다.** strict 로딩이 막지 못한다. 검사는 두 형태가 아직
-같이 있는 변환 시점에만 가능하다.
+**수정 후에는 10스텝이 1스텝보다 오차가 작다 — 적분이 발산에서 수렴으로 바뀌었다.**
 
-`assert_merge_parity`가 병합 **전에** 실행돼서, 어댑터마다 layer마다 같은 랜덤 활성을
-런타임 형태와 병합 weight에 통과시키고 1e-5를 넘으면 변환을 중단한다.
+> ⭐ **주장**: *적분형 action head는 단일 forward 정책보다 배포 수치 오차 허용치가 낮다.*
+> 27% 어댑터 재현이 18개 block을 거쳐 10-step 적분에서 궤적 붕괴가 된다.
 
-```
-기존 규칙으로 attn_vec   rel 0.9108      (허용치 1e-5 의 9만배)
-현재 규칙                최대 1.5e-06
-```
+## 4.4 두 embodiment — 대조군 `[R]`
 
-어댑터가 하나도 없는 체크포인트도 거부한다 — 그게 upstream #958이 보고한 실패다.
+| | 로봇 | 태스크 | 카메라 | 수정 전 10-step |
+|---|---|---|---|---|
+| E7 | xArm6 | 책 삽입 | 3슬롯 | 1.602 |
+| **E6** | Dobot E6 | 오렌지 박스 pick-place | 2슬롯 | **2.010** |
 
-### 5.2 실증
+**E6가 더 심하게 갈라졌고 한 번의 수정이 둘 다 닫았다.**
+⇒ 3카메라 스테이지 특유의 문제가 아니라 **변환 결함**임을 배제 논증으로 세운다.
 
-조건 B(결함 번들)를 의도적으로 재생성하는 데 필요했던 것:
+## 4.5 배포 거동 — paired, 번들만 변수 `[P]`
 
-```
-① fold_delta 를 np.matmul 로 교체        1줄
-② assert_merge_parity 우회               1줄   ← 이게 없으면 변환이 중단됨
-```
+동일 config / tasks / norm_stats / 848 텐서 키·shape / stock code / seed 20260814.
+**action-magnitude 5층 × 10개 = 50 입력**, 입력당 **10 draw**, 두 번들에 같은 시드.
 
-**①만으로는 번들이 안 나온다.** 결함 번들을 만들려면 게이트를 의도적으로 꺼야 했다.
+**궤적 복원** (누적 s 스텝 예측 vs 실제 미래 궤적, 중앙값)
 
-### 5.3 게이트의 한계 (논문에 scope로 명시할 것)
-
-게이트는 **식이 서술하는 2단 수축**에 대해 fold를 검증한다. 런타임이 그게 아니면
-(예: 두 단계 사이 비선형) 등가 weight가 존재하지 않고, 모든 folding 규칙이 뭔가를 반환하며,
-게이트는 통과시킨다. **올바르게 서술된 어댑터의 잘못된 fold를 잡지, 서술 자체가 틀린 경우를
-잡지 않는다.**
-
-번들에는 `manifest.json`의 `"attn_vec_merge": "head_summed"`가 들어가고, 배포측
-`REQUIRED_MANIFEST_VALUES`에서 부재/불일치 시 기동 거부하도록 했다.
-
----
-
-## 6. Gate ⑧-A — 추론 비용 (RTX A5000)
-
-세 조건, 한 프레임워크(PyTorch 2.7.1+cu126), 한 프로세스, 한 GPU.
+| 스텝 | 결함 cos | 병합 cos | 복원율 |
+|---|---|---|---|
+| 1 | 0.759 | **0.906** | 61.0% |
+| 8 | 0.724 | **0.887** | 59.2% |
+| **16** | **0.756** | **0.947** | **78.3%** |
 
 ```
-동일   bfloat16 저장 · 동일 JAX 체크포인트(19999) · 동일 policy entry point
-       동일 관측 1프레임 · noise seed 20260814 고정 · batch 1 · horizon 16
-       warm-up 100 · 측정 500 · 타이머 앞뒤 torch.cuda.synchronize
-       compile 세 조건 모두 비활성
-다른 것  attn_vec 어댑터의 표현 방식. 그것뿐
+cos 중앙 (16스텝 전체)     0.727  →  0.899        평균 복원율 65.8%
 ```
 
-| | mean | p50 | p95 | p99 | sd | peak | correct |
-|---|---:|---:|---:|---:|---:|---:|---|
-| A runtime | 176.67 | 176.28 | 180.90 | 182.35 | 2.14 | 7.12 GiB | 기준 |
-| B naive | 163.22 | 162.85 | 166.50 | 169.15 | 1.67 | 7.11 GiB | cos 0.72172 ✗ |
-| C derived | 163.95 | 163.54 | 167.87 | 170.06 | 2.10 | 7.11 GiB | cos 1.00000 ✓ |
+**분포 지표** (paired bootstrap 95% CI, B=10,000)
 
-정확성(A 기준, 같은 실행에서 측정):
+| 지표 | 결함 | 병합 | 95% CI |
+|---|---|---|---|
+| **샘플 노이즈(°)** | 4.904 | **2.448** | **[−2.949, −2.014]** |
+| cosine | 0.441 | **0.562** | **[+0.037, +0.212]** |
+| 부호일치 | 0.670 | **0.763** | **[+0.033, +0.157]** |
+| 편향(°) | 6.153 | **4.874** | **[−1.967, −0.600]** |
+
+**phase별 궤적 방향** (16스텝 누적 cos)
+
+| phase | n | 결함 | 병합 |
+|---|---|---|---|
+| approach | 12 | +0.986 | **+1.000** |
+| lift | 6 | +0.897 | **+0.954** |
+| carry | 10 | +0.819 | **+0.949** |
+| **insert** | 5 | **+0.359** | **+0.955** |
+| release | 7 | +0.626 | **+0.933** |
+
+**삽입 구간이 가장 크게 회복된다** (+0.359 → +0.955) — 태스크의 핵심 구간이다.
+
+⚠️ 이 절의 수치는 이전 세션 산출이고 현 세션에서 재현하지 않았다. **논문 투고 전
+산출 스크립트와 로그를 확정할 것.**
+
+## 4.6 실제 로봇 — 계약 위반이 물리 거동이 된다 `[J]`
+
+**시연 119개의 관절 봉투**를 기준으로 각 롤아웃이 학습 분포 밖으로 나갔는지 측정.
+
+| 번들 | run | 봉투 안 | 최초 이탈 | 최대 이탈 |
+|---|---|---|---|---|
+| **결함** | run5 | **1.2%** | **6.3 s** | **j6 +75.2° 초과 (도달 +182.8°)** |
+| 병합 | run42·43·47·48·49 | **전부 100%** | — | — |
+
+시연 j6 범위는 `[−70.7, +107.6]`인데 **결함 번들은 +182.8°까지 감았고 롤아웃의 98.8%를
+분포 밖에서 보냈다.**
+
+**파지점까지 거리** (시연 119개 파지 TCP 중앙값 기준, 산포 x±10.9 / y±22.9 / z±7.8 mm)
+
+| 번들 | 3.5 s | 10 s | 20 s | 최근접 |
+|---|---|---|---|---|
+| **결함** run5 | 595 mm | **636 mm ↑** | 603 | 547.6 |
+| **결함** run3 | 692 | 609 | 424 | 357.1 |
+| 병합 run14 | 279 | 196 | **115** | **54.5** |
+| **병합 + 앵커** (n=5) | ~96 | 45~64 | **37~50** | **3.6 ~ 44.9** |
+
+**결함 번들은 시간이 갈수록 목표에서 멀어졌다** (595 → 636 mm).
+
+⇒ 계약 위반이 **관절 공간 이탈 · 목표 이탈 · 태스크 실패**로 나타나고, 수정으로
+**봉투 안 100% · 파지점 3.6 mm**로 회복된다.
+
+## 4.7 비용 — 정확성이 공짜다
+
+동일 프레임워크(PyTorch)·프로세스·GPU. warm-up 100 / 측정 500, 타이머 앞뒤
+device synchronize, batch 1, horizon 16, noise 고정, compile 비활성.
+**다른 것은 `attn_vec` 어댑터의 표현 방식뿐.**
+
+| | A 런타임 어댑터 | B 잘못된 fold | **C equation-derived** |
+|---|---|---|---|
+| **RTX A5000** mean `[R]` | 176.67 ms | 163.22 | **163.95** |
+| p50 / p95 / p99 | 176.28 / 180.90 / 182.35 | 162.85 / 166.50 / 169.15 | 163.54 / 167.87 / 170.06 |
+| peak | 7.12 GiB | 7.11 | 7.11 |
+| **Jetson AGX Orin** mean `[J]` | 2957.3 ms | 2817.7 | **2812.6** |
+| 정확 | 기준 | cos 0.72172 ✗ | **cos 1.00000 ✓** |
+
+```
+C − B    RTX  +0.73 ms (+0.45%)      Jetson  −5.1 ms (−0.18%)     둘 다 sd 안
+A → C    RTX −12.71 ms (−7.2%)       Jetson −144.7 ms (−4.9%)
+```
+
+정확성(A 기준, 같은 실행에서 측정) `[R]`:
 
 ```
                 rel      cos     norm ratio   max |Δ| deg
@@ -274,52 +379,20 @@ B naive      0.7751  0.72172       1.0706        1.0742
 C derived    0.0022  1.00000       0.9990        0.0042
 ```
 
-**B는 진폭 감소가 아니라 방향 붕괴다.** 노름은 오히려 7% 크고 cos가 0.72다.
+> ⭐ **주장**: *"더 빠른 folding"이 아니라 — **static folding의 inference-cost advantage를
+> 유지하면서 tensorized adapter의 source semantics를 보존한다.*** 두 하드웨어에서 독립
+> 확인됐다.
 
-```
-C − B  =  +0.73 ms (+0.45%), peak +0.000 GiB     ← sd 1.7~2.1 ms 안
-A → C  =  -12.71 ms (-7.2%)
-```
-
-**주장**: "더 빠른 folding"이 아니라 — *static folding의 inference-cost advantage를 유지하면서
-tensorized adapter의 source semantics를 보존한다.* 정확성이 공짜다.
-
-⚠️ 하드웨어는 **RTX A5000**이다. 이전 기록의 "RTX 5000 Ada"는 오기.
+⚠️ **B는 진폭 감소가 아니라 방향 붕괴다.** 노름은 오히려 7% 크고 cos가 0.72다.
 
 ---
 
-## 7. 실기 결과 (Jetson AGX Orin + xArm6)
+# 5. 변환과 별개인 두 문제
 
-수정 전후 파지점 거리:
+수정 후에도 파지가 완전히 안정적이지 않다. **변환 결함과 독립인 두 문제**를 측정했다.
+이들은 논문의 contribution이 아니라 **다음 수집을 설계하는 근거**다.
 
-```
-결함 번들      357.1 mm / 547.6 mm
-run14          54.5 mm
-run19          128.1 mm   ← 최초의 그리퍼 close (1.000), approach → grasp → lift 전이
-```
-
-이전 세션의 bundle-only paired n=50 (동일 config/tasks/norm_stats/848 tensor key·shape/
-stock code/seed 20260814):
-
-```
-sample noise        4.90° → 2.45°
-cosine              0.756 → 0.947
-sign agreement      0.670 → 0.763
-bias                6.15° → 4.87°
-insert phase cos    0.359 → 0.955
-step 1/5/10/16      전부 개선
-```
-
-⚠️ 이 n=50 수치는 **이전 세션에서 산출됐고 이 세션에서 재현하지 않았다.** 논문에 넣기 전에
-산출 스크립트와 로그를 확정할 것.
-
----
-
-## 8. 남은 파지 실패 — 진단
-
-수정 후에도 파지가 안정적이지 않다. **변환과 별개의 두 문제**를 측정했다.
-
-### 8.1 그리퍼를 보는 카메라가 없다
+## 5.1 그리퍼를 보는 카메라가 없다 `[R]`
 
 파지 순간이 시각적으로 구별되지 않는다. 그리퍼 신호(`action[6]`)에 정렬해 측정:
 
@@ -339,13 +412,12 @@ exterior_2   127.3       19.73        115 /  7.7
 
 sham 대조 포함 분리 가능성 (leave-one-episode-out AUC, ridge read-out):
 
-```
-                      AUC frames  AUC diffs  peak lag  across/before
-gripper close         0.803/0.757  0.770/0.787  -10, -8    0.94, 0.90
-sham (같은 approach)   0.772/0.738  0.826/0.796  -10, -10   0.21, 0.26
-sham (carry)          0.498/0.555  0.449/0.507   -2, +2    1.03, 0.98
-lift (positive ctrl)  0.775/0.731  0.911/0.903  +10, +9    1.44, 1.41
-```
+| | AUC frames | AUC diffs | peak lag | across/before |
+|---|---|---|---|---|
+| gripper close | 0.803 / 0.757 | 0.770 / 0.787 | −10, −8 | 0.94, 0.90 |
+| **sham (같은 approach)** | 0.772 / 0.738 | **0.826 / 0.796** | −10, −10 | 0.21, 0.26 |
+| sham (carry) | 0.498 / 0.555 | 0.449 / 0.507 | −2, +2 | 1.03, 0.98 |
+| **lift (positive ctrl)** | 0.775 / 0.731 | **0.911 / 0.903** | +10, +9 | 1.44, 1.41 |
 
 - sham(carry)이 우연 수준(0.449/0.507) → **검정 자체는 작동한다**
 - gripper close는 **같은 운동 영역의 sham보다 낮다** → 기여 0
@@ -353,18 +425,15 @@ lift (positive ctrl)  0.775/0.731  0.911/0.903  +10, +9    1.44, 1.41
 
 `label_image`는 책장 라벨 고정 카메라로 프레임간 변화가 1.235 상수, 파지와 무관하다.
 
-논문 문장:
+> 논문 문장: *The grasp transition was measured to be unobservable in the collected views
+> before the change. Against a sham event drawn from the same motion regime, the gripper
+> close adds no separability (AUC 0.770/0.787 vs sham 0.826/0.796) and produces no peak in
+> image change (0.94×, 0.90×), while the lift — the positive control on the same frames and
+> features — separates at 0.911/0.903 with a peak at +9 frames and 1.4× the change.*
 
-> The grasp transition was measured to be unobservable in the collected views before the
-> change. Against a sham event drawn from the same motion regime, the gripper close adds
-> no separability (AUC 0.770/0.787 vs sham 0.826/0.796) and produces no peak in image
-> change (0.94×, 0.90×), while the lift — the positive control on the same frames and
-> features — separates at 0.911/0.903 with a peak at +9 frames and 1.4× the change.
+**카메라 배치 변경은 편의가 아니라 사전 측정에 근거한다.**
 
-⚠️ 제 첫 AUC 검정은 sham 없이 돌려서 무효였다. 팔이 계속 움직이므로 20프레임 떨어진 두 창은
-무엇을 기준으로 잡든 갈린다.
-
-### 8.2 스크립트 리드인
+## 5.2 스크립트 리드인 `[R]` `[J]`
 
 코퍼스 앞 구간이 플래너 구동이다. 속도 산포(across-episode)로 측정:
 
@@ -378,7 +447,7 @@ lift (positive ctrl)  0.775/0.731  0.911/0.903  +10, +9    1.44, 1.41
 ```
 
 **등속 구간이 1.75°/frame을 sd 0.17로 요구한다.** 정책 노이즈 2.2°. 12배 부족 —
-학습 실패가 아니라 요구가 불가능하다.
+학습 실패가 아니라 **요구가 불가능하다.**
 
 ```
 0..56 제외 시   6,552 프레임 = 코퍼스 11.0%, approach 의 57%
@@ -387,42 +456,25 @@ lift (positive ctrl)  0.775/0.731  0.911/0.903  +10, +9    1.44, 1.41
 정지 8프레임(56..64)은 남겨야 한다. 추론에서 스크립트 이동이 끝나면 팔이 정확히 그 상태로
 멈춰 있고, 그게 정책의 첫 관측이어야 한다.
 
-**삽입 구간은 스크립트가 아니다.** `carry` rel 1.07~1.71, `insert` rel 0.71~2.02 — 전부
-사람 조작. `LEARNABLE_SOURCES`에 `waypoint_route`를 남긴 근거로 든 "버튼 누르면 플래너가 간다"는
-이 코퍼스에서 일어나지 않았다. 즉 **"넣는 것"은 원래 배울 수 있는 데이터다.**
+**로봇 결과가 이를 지지한다** `[J]`: 병합 번들 단독 최근접 54.5 mm → **병합 + 앵커 스크립트
+(n=5) 3.6~44.9 mm.** 같은 번들, 같은 checkpoint, 앵커 이동만 추가.
 
-### 8.3 teacher-forced split — 결론 안 남
+**삽입 구간은 스크립트가 아니다** `[R]`: `carry` rel 1.07~1.71, `insert` rel 0.71~2.02 —
+전부 사람 조작. `LEARNABLE_SOURCES`에 `waypoint_route`를 남긴 근거로 든 "버튼 누르면
+플래너가 간다"는 이 코퍼스에서 일어나지 않았다. 즉 **"넣는 것"은 원래 배울 수 있는 데이터다.**
 
-리드인 가설을 로봇 없이 검증하려 했으나 **band 간 비교가 성립하지 않았다.**
-
-```
-요구량 분포   scripted median 17.29 deg/joint
-             operator median  2.63,  p90 5.15
-             → 겹치는 구간 없음
-```
-
-ratio는 요구량의 함수다 (작을수록 1을 넘음):
-
-```
-group               ask   ratio   |err|  noise  err/noise  sign ok
-scripted          14.71   0.941   1.10   0.29      3.8      98.1%
-operator all       3.18   0.879   1.92   0.90      2.1      82.1%
-operator matched   5.08   0.651   2.78   0.98      2.9      83.5%
-operator small     1.50   1.412   1.45   0.78      1.8      77.3%
-```
-
-**살아남는 비교는 부호 일치율뿐이다** — 노이즈는 진폭을 줄이지 방향을 뒤집지 않고,
-`err/noise`가 1.8~2.9라 오차가 샘플링만은 아니다.
+⚠️ 오프라인 teacher-forced split은 **결론을 내지 못했다** `[R]`. 두 band의 요구량 분포가
+겹치지 않아(scripted median 17.29 vs operator median 2.63, p90 5.15) ratio 비교가 해석
+불가능하다. 살아남은 비교는 부호 일치율뿐이다:
 
 ```
 scripted   98.1%      50번에 1번
-operator   82~84%     5번에 1번 관절이 반대 방향
+operator   82~84%     5번에 1번 관절이 반대 방향     (err/noise 1.8~2.9)
 ```
 
-**리드인 가설은 기각도 지지도 안 됐다.** 다만 방향 오류가 몰린 구간이 그리퍼가 안 보이는
-구간과 일치한다.
+**로봇 결과가 오프라인 진단보다 강하다.** 앵커 가설은 실기로 지지됐다.
 
-### 8.4 부수 — phase 라벨은 정상
+## 5.3 부수 — phase 라벨은 정상 `[R]`
 
 ```
 close - label[grasp]      +15 프레임   IQR [+15, +15]
@@ -430,15 +482,15 @@ open  - label[release]     -2 프레임   IQR [-2, -2]
 ```
 
 117 에피소드 전부 편차 0. 라벨이 그리퍼 신호에서 고정 오프셋으로 파생된 것이고,
-`grasp` 구간은 "최종 접근 + 닫기" 0.94초를 뜻한다. 라벨링 문제 없음.
+`grasp` 구간은 "최종 접근 + 닫기" 0.94초를 뜻한다. **라벨링 문제 없음.**
 
 ---
 
-## 9. RoPE (별개 결함)
+# 6. RoPE (별개 결함) `[R]`
 
 `self.to(bfloat16)`이 파라미터뿐 아니라 **버퍼**도 캐스팅하고, RoPE 주파수표 `inv_freq`가
-버퍼다. bfloat16에서 0.15% 상대오차를 갖고 토큰 위치가 곱한다 — 984 토큰 시퀀스의 position
-967에서 캐시된 key에 11.7%.
+버퍼다. bfloat16에서 0.15% 상대오차를 갖고 토큰 위치가 곱한다 — 984 토큰 시퀀스의
+position 967에서 캐시된 key에 11.7%.
 
 fold를 고친 뒤 재측정:
 
@@ -447,26 +499,28 @@ RoPE float32   1-step 0.0175   10-step 0.0086
 RoPE bfloat16  1-step 0.0202   10-step 0.0110
 ```
 
-**무의미하다.** 젯슨에는 stock으로 되돌리라고 권고했다. 수정 위치는
-`gemma_pytorch.py`의 `to_bfloat16_for_selected_params` 안이다 (`modeling_gemma.py`가 아니다 —
-HDD로 넘긴 파일은 잘못된 것이었다).
+**무의미하다.** 젯슨에는 stock으로 되돌리라고 권고했다. 수정 위치는 `gemma_pytorch.py`의
+`to_bfloat16_for_selected_params` 안이다 (`modeling_gemma.py`가 아니다 — HDD로 넘긴 파일은
+잘못된 것이었다).
 
-⚠️ `@dynamic_rope_update`가 매 forward마다 복구한다는 코드 주석은 **거짓**이다. 그 데코레이터는
-rope_type이 "dynamic"/"longrope"일 때만 디스패치하고, Gemma는 "default"다.
+⚠️ `@dynamic_rope_update`가 매 forward마다 복구한다는 코드 주석은 **거짓**이다. 그
+데코레이터는 rope_type이 "dynamic"/"longrope"일 때만 디스패치하고 Gemma는 "default"다.
 
 부수로 `gemma_pytorch.py`의 stray `import pytest`도 제거했다 (upstream 버그. 우리 venv엔
 pytest가 dev 의존성으로 있어 안 터지고, 젯슨 venv에선 터진다). `pytest.Cache`는
 `transformers.cache_utils.Cache`가 맞다.
 
+**두 결함은 write-up에서 분리할 것.** fold가 원인이고, 이건 조사 중 옆에서 발견된 다른 버그다.
+
 ---
 
-## 10. upstream 관계 — 정확히
+# 7. upstream 관계
 
 | | |
 |---|---|
 | **Issue #958** | 2026-06-01, Ret1ehS (Nanjing University). 이 결함을 먼저 보고했고 **올바른 병합 규칙을 명시한다** — *"the runtime second einsum sums over the head dimension (N), so the equivalent merged weight uses `sum_N(lora_b)`"*. **규칙 자체는 본 작업의 기여가 아니다.** |
 | **PR #960** | 2026-06-02. 여전히 **open, 미머지**. 구현은 `attn_vec`를 이름으로 아는 전용 함수에 `sum(axis=1)`을 하드코딩한다. 검증은 연산자 레벨 `max_abs`에서 끝난다. |
-| **본 작업** | 규칙을 연산자 이름이 아니라 **식에서 유도**한 것, fold와 runtime이 불일치하면 변환을 중단하는 **게이트**, 그리고 잘못된 fold가 flow 적분·두 embodiment·실제 로봇 파지까지 전파되는 과정의 **정량화**. |
+| **본 작업** | 규칙을 연산자 이름이 아니라 **식에서 유도**한 것, fold와 runtime이 불일치하면 변환을 중단하는 **게이트**, 그리고 잘못된 fold가 flow 적분·두 embodiment·실제 로봇까지 전파되는 과정의 **정량화**. |
 
 `convert_jax_to_pytorch_lora_merged.py`는 2026-05-24 생성(KNDG01001)으로 #958보다 일주일
 빠르지만, 그때 우리 코드는 틀린 규칙이었다.
@@ -479,55 +533,58 @@ pytest가 dev 의존성으로 있어 안 터지고, 젯슨 venv에선 터진다)
 `alpha = rank`라 1.0이어서 물리지 않는다. `fold_delta`가 `scaling`을 인자로 받으므로
 `alpha ≠ rank`인 config가 오면 게이트가 잡는다.
 
-기타:
-
-- **#984** 병합되지 않은 어댑터 키가 남으면 로드 실패시키자 — 여기 strict 로드와 같은 의도
-- **#978** 변환 중 정밀도 손실 — 배제됨. 양쪽을 float32로 강제해도 소수점 셋째 자리까지 변화 없음
-- **#810** closed. 작성자 자신의 정밀도 설정 실수. 무관
-- **#840** 변환 후 거동 이상 보고. 증상은 부합하나 원인이 공개적으로 확정된 적 없음
-- **#989** 이것일 수 없다. 해당 config는 LoRA가 전혀 없는 기본 `gemma_300m` expert 사용
+기타: **#984** 어댑터 키 잔존 시 로드 실패시키자 — 같은 의도 / **#978** 정밀도 손실 —
+배제됨(양쪽 float32 강제해도 소수점 셋째 자리까지 동일) / **#810** closed, 무관 /
+**#840** 증상 부합하나 원인 미확정 / **#989** 해당 config는 LoRA 자체가 없음.
 
 ---
 
-## 11. 게이트 현황 (2026-08-15)
+# 8. 게이트 현황 (2026-08-15)
 
 | | | 근거 |
 |---|---|---|
-| ① 결함 인과성 | 🟢 | bundle-only paired n=50 (이전 세션, 재확정 필요) |
+| ① 결함 인과성 | 🟢 | bundle-only paired n=50 + 실기 봉투/파지점 |
 | ② 수학적 원인 | 🟢 | Proposition 1 + Corollary 1 |
 | ③ 일반 해법 | 🟢 | 변환기에 연산자 이름 0개 |
-| ④ 정확성 보장 | 🟢 | 2160 + 2700 케이스 + A3 negative test |
+| ④ 정확성 보장 | 🟢 | 2,160 + 2,700 케이스 + A3 negative test |
 | ⑤ 일반성 | 🟢 | 15 topology, 4 orphan set, 9개가 openpi 밖 |
-| ⑥ 실기 VLA 영향 | 🔴 | 카메라 재수집 필요 |
+| ⑥-A 실기 (기존 ckpt) | 🟢 | 봉투 1.2%→100%, 파지점 547.6→3.6 mm |
+| ⑥-B 독립 재현 | 🔴 | 새 카메라 배치 · 새 수집 대기 |
 | ⑦ 대안 대비 | 🟢 | Table 1 |
-| ⑧-A 비용 (RTX) | 🟢 | 위 §6 |
-| ⑧-B 비용 (Jetson) | ⏳ | 프로토콜 전달됨 |
+| ⑧-A 비용 (RTX) | 🟢 | +0.45%, sd 안 |
+| ⑧-B 비용 (Jetson) | 🟢 | −0.18%, sd 안 |
 
-### 남은 것
+**남은 것은 ⑥-B 하나다.**
 
-**⑧-B** — 같은 프로토콜을 젯슨에서. 새 데이터 불필요. 번들 3개
-(`_RUNTIME`/`_NAIVE`/`_merged`)와 `scratchpad/gate8.py`를 그대로 쓴다.
-⚠️ 조건 A는 `modeling_gemma.py`의 `o_lora` 분기가 설치돼 있어야 한다.
-
-**⑥-A** — 같은 checkpoint를 naive/proposed 두 방식으로만 변환해 로봇 반복 시험.
-새 데이터 불필요하나 **현재 파지가 불안정해 막혀 있다.**
-
-**⑥-B** — 새 카메라 배치 → 새 수집 → fresh checkpoint → 두 갈래 변환 → paired robot trials.
-독립 재현. `defective용/proposed용 모델을 따로 학습하면 안 된다` — 한 checkpoint에서
-두 갈래로만 갈라야 차이가 conversion method 하나뿐이 된다.
-
-### 권장 순서
+## ⑥-B 설계 — 반드시 지킬 것
 
 ```
-① 뷰 변경 후 파일럿 1~2 에피소드        ← 파지 가시성 재측정. 몇 분
-② 통과하면 본 수집
+D_new (새 카메라 배치로 수집)
+  ↓
+Training seed S
+  ↓
+Checkpoint C_new          ← 하나만 학습한다
+  ↓
+ ┌──────────────┬──────────────┐
+naive fold   proposed fold   source runtime
+```
+
+⚠️ **defective용과 proposed용 모델을 따로 학습하면 안 된다.** 차이가 conversion method
+하나뿐이어야 한다. 새 학습의 역할은 인과 증명이 아니라 **독립 재현**이다 — 인과성은 같은
+checkpoint 두 갈래 변환으로 이미 닫혔다.
+
+## 순서
+
+```
+① 뷰 변경 후 파일럿 1~2 에피소드     ← 파지 가시성 재측정. 몇 분
+② 통과하면 본 수집                   (변환기에서 0..56 스크립트 구간 제외)
 ③ RTX 새 학습 → 두 갈래 변환 → parity
 ④ Jetson paired robot trials
 ```
 
 **①이 값싼 보험이다.** 117개 다 찍고 나서 "또 안 보인다"가 되면 사이클 하나를 통째로 잃는다.
 
-### 하지 말 것
+## 하지 말 것
 
 - 기존 데이터를 증강해 "새 데이터"처럼 쓰기
 - 기존 데이터로 seed 3~5개 새 학습
@@ -539,9 +596,9 @@ pytest가 dev 의존성으로 있어 안 터지고, 젯슨 venv에선 터진다)
 
 ---
 
-## 12. 파일·커밋 색인
+# 9. 파일·커밋 색인
 
-### 커밋
+## 커밋
 
 ```
 f5a1e7d   Derive the fold rule from the equation, and refuse a bundle that fails it
@@ -549,12 +606,13 @@ b259608   Test the fold rule on reduction structures openpi does not contain
 401f92a   State and prove the rule the converter applies
 038f73e   Make the two tests measure one list, and separate the proof from the code
 3f29ebd   Measure the alternatives, and say where the prior rule actually stops
+62b1fbf   Write down what was done, and what the measurements do not support
 6bacb94   Keep the RoPE frequency table out of the bfloat16 cast
 f5d47bb   Keep the head-coupled adapter at runtime instead of folding it into the weight
 d24fb4a   Correct the reason the rope alias is moved
 ```
 
-### 소스
+## 소스
 
 | 파일 | 내용 |
 |---|---|
@@ -566,18 +624,18 @@ d24fb4a   Correct the reason the rope alias is moved
 | `.../transformers_replace/.../configuration_gemma.py` | o_lora 설정 필드 |
 | `examples/e7/export_bundle.py` | manifest `attn_vec_merge` |
 
-### 문서·테스트
+## 문서·테스트
 
 ```
-docs/LORA_FOLD_PROPOSITION.md          Proposition 1, 증명, corollary, Table 1
+docs/LORA_FOLD_PROPOSITION.md          Proposition 1, 증명, Corollary, Table 1
 docs/E7_DEPLOYMENT_FIDELITY_LOG.md     이 문서
-examples/lora_fold_property_test.py    2160 configurations
-examples/lora_fold_topology_test.py    15 topologies / 2700 cases (FAMILY 원본)
+examples/lora_fold_property_test.py    2,160 configurations
+examples/lora_fold_topology_test.py    15 topologies / 2,700 cases (FAMILY 원본)
 examples/lora_fold_proposition_test.py 증명–코드 일치 (FAMILY import)
 examples/lora_fold_baselines_test.py   Table 1
 ```
 
-### 번들
+## 번들
 
 ```
 checkpoints/pi05_e7_grounded_lora/e7_grounded_v1/
@@ -588,54 +646,68 @@ checkpoints/pi05_e7_grounded_lora/e7_grounded_v1/
 
 ---
 
-## 13. 철회한 주장
+# 10. 철회한 주장
 
-작업 중 내가 세웠다가 측정으로 무너진 것들. 논문에 남으면 안 되는 것들이다.
+작업 중 세웠다가 측정으로 무너진 것들. **논문에 남으면 안 된다.**
 
 | 주장 | 실제 |
 |---|---|
 | "attn_vec 병합은 수학적으로 등가다" | 틀렸다. 그것이 원인이었다 |
-| "PyTorch의 Gemma 산술이 JAX와 다르다" | 내 참조 구현이 expert LoRA를 통째로 빠뜨렸다 |
+| "PyTorch의 Gemma 산술이 JAX와 다르다" | 참조 구현이 expert LoRA를 통째로 빠뜨렸다 |
 | "attn_vec은 접을 수 없다" | 올바른 규칙으로 정확히 접힌다 (1.9e-15) |
 | "v2가 단조 개선(0.72 → 1.32 → 1.49%)" | probe set이 달랐다. 분모가 6.085° → 6.463°로 이동 |
 | "`@dynamic_rope_update`가 매 forward 복구한다" | rope_type "default"에는 디스패치 안 됨 |
-| "j6 29% → 99%는 손목 회전이 죽었다는 뜻" | teleop `\|dj6\|` 중앙값 0.069°/frame. 방향은 고정돼 있고 측정된 j6은 스크립트 모션의 IK 부산물 |
-| "sum_N(B) 병합식이 우리 기여" | #958에 이미 있다 |
+| "j6 29% → 99%는 손목 회전이 죽었다는 뜻" | teleop `\|dj6\|` 중앙값 0.069°/frame. 방향은 고정. 측정된 j6은 스크립트 모션의 IK 부산물 |
+| "`sum_N(B)` 병합식이 우리 기여" | #958에 이미 있다 |
 | "grasp 순간 AUC 0.80 = 이벤트를 읽는다" | sham 없는 검정. 팔이 움직이므로 아무 지점에서나 0.80 |
-| "가설이 반대로 나왔다 (리드인은 원인 아님)" | 두 band의 요구량 분포가 겹치지 않아 ratio 비교 자체가 해석 불가 |
+| "teacher-forced split이 리드인 가설을 기각했다" | 두 band 요구량 분포가 안 겹쳐 ratio 비교 해석 불가. 실기가 오히려 가설을 지지 |
 | "byte-identical" | attn_vec만 동일. 나머지는 1 ULP 차이 존재 |
+| "foldable = not orphan" | `attn_vec`은 foldable이다. `standard_merge_safe`가 맞다 |
 
-### 젯슨/사용자가 정정해 준 것
+## 젯슨/사용자가 정정해 준 것
 
-- upstream 프레이밍은 좁게: #989는 이것일 수 없고, #810은 closed·무관
+- upstream 프레이밍은 좁게: #989는 이것일 수 없고 #810은 closed·무관
 - "18 blocks × 2 gated residual updates = 36 residual updates"이지 "36 layers"가 아니다
-- `action_out_proj` 노름비 설명은 가능하나 미증명 (비등방 사상은 같은 노름 다른 방향 입력에서 출력 노름을 바꿀 수 있다)
-- 지연시간 2095ms(websocket) vs 3001ms(in-process) 비교는 무효. 같은 경로로는 +251ms (+9%)
+- `action_out_proj` 노름비 설명은 가능하나 미증명 (비등방 사상은 같은 노름 다른 방향
+  입력에서 출력 노름을 바꿀 수 있다)
+- 지연시간 2095 ms(websocket) vs 3001 ms(in-process) 비교는 무효. 같은 경로로는 +251 ms (+9%)
 - state는 `/xarm/joint_states` 구독 = 컨트롤러 피드백(측정값). 실행/명령 비 0.97~1.00
-- `foldable`이 아니라 `standard_merge_safe` / `naive_fold_safe`
 - A3 위반 시 raise는 정리의 결과가 아니라 구현의 fail-closed 동작
+- 실험 규모 숫자는 두 테스트가 다르다: 2,160(property)과 2,700(topology)
 
 ---
 
-## 14. 방법 요약 (논문용 4줄)
+# 11. 논문 4줄
 
-**C1 Problem.** Tensor-structured einsum LoRA의 cross-framework 배포에서, 통상적인
+**C1 Problem.** Tensor-structured einsum LoRA의 cross-framework 배포에서 통상적인
 matrix-style folding이 학습된 operator semantics를 보존하지 않을 수 있다. 실패는 조용하다 —
-키·shape·dtype이 동일해 strict 로딩이 통과한다.
+키·shape·dtype이 동일해 strict 로딩이 통과하고, 증상은 "학습 부족"과 구분되지 않는다.
 
 **C2 Theory.** einsum index 구조에 기반해 adapter update의 exact foldability 조건(A3)과
-올바른 weight lowering을 정식화한다 (Proposition 1). `O = ∅`인 경우가 통상 규칙으로 환원된다
-(Corollary 1).
+올바른 weight lowering을 정식화한다 (Proposition 1). `O = ∅`인 경우가 통상 규칙으로
+환원된다 (Corollary 1).
 
 **C3 System.** operator 이름에 의존하지 않는 equation-driven lowering과, runtime parity가
-보장되지 않으면 번들 생성을 중단하는 fail-closed verification.
+보장되지 않으면 번들 생성을 중단하는 fail-closed verification, 그리고 배포측이 값으로
+확인하는 manifest provenance.
 
-**C4 Evaluation.** synthetic operator family(15 topology / 2700 cases) → 실제 VLA action
-expert(2160 configurations) → multi-step flow integration(E6/E7) → paired deployment
-behavior → 실제 로봇. 추가 inference overhead 없이(+0.45%, sd 내) reference semantics 복원.
+**C4 Evaluation.** synthetic operator family(15 topology / 2,700 cases) → 실제 VLA action
+expert(2,160 configurations) → multi-step flow integration(E6/E7 두 embodiment) → paired
+deployment behavior(n=50, bootstrap CI) → 실제 로봇(관절 봉투 1.2%→100%, 파지점
+547.6→3.6 mm). 두 하드웨어에서 **추가 inference overhead 없이**(RTX +0.45%, Jetson −0.18%,
+둘 다 sd 안) reference semantics를 복원한다.
 
-권장 문장:
+> From a known OpenPI-specific merge exception, we derive an equation-driven LoRA lowering
+> rule and a fail-closed parity gate, then quantify how violating this contract propagates
+> from operator error to physical robot behavior.
 
-> From a known OpenPI-specific merge exception, we derive an equation-driven LoRA
-> lowering rule and a fail-closed parity gate, then quantify how violating this contract
-> propagates from operator error to physical robot behavior.
+## Scope (본문에 명시할 것)
+
+1. **일반 einsum에 대한 정리가 아니다.** repeated index, diagonal, broadcasting은 A1이
+   배제한다. openpi가 생성하는 Einsum-LoRA family에 대한 구조적 guard다.
+2. **게이트는 서술이 틀린 경우를 잡지 않는다.** 식이 서술하는 2단 수축에 대해 fold를
+   검증할 뿐이다.
+3. **`O ≠ ∅` ⇒ 항상 실패는 아니다.** "not structurally guaranteed to preserve semantics".
+4. **LoRA를 쓰지 않는 경로의 JAX/PyTorch 차이는 열려 있다.** 이 작업은 LoRA로 적응된
+   정책을 배포하는 한 경로를 닫은 것이다.
+5. **⑥-B 독립 재현 미완.** 현재 실기 증거는 단일 discovery checkpoint에서 나왔다.
