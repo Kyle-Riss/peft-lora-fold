@@ -113,6 +113,34 @@ def inspect_weights(path: Path, asserted: str | None = None) -> dict:
             "weights_bytes": path.stat().st_size}
 
 
+def hash_params_tree(root: Path) -> tuple[str, int]:
+    """Hash the JAX checkpoint this bundle was converted from.
+
+    The manifest already names the checkpoint -- config, exp, step. A name is a claim.
+    Two runs can reuse an exp_name, a step directory can be overwritten in place, and a
+    checkpoint restored from a backup can differ from the one that trained. The
+    defective bundle and the runtime bundle shipped byte-identical manifests both
+    claiming `pytorch_lora_merged`; naming the checkpoint without binding it is the same
+    failure one level upstream. The paper's "one checkpoint, two conversions" rests on
+    this edge, so make it checkable rather than asserted.
+
+    Orbax writes a directory, so hash the tree: each file's relative path and size, in
+    sorted order, then its bytes. Paths and sizes are folded in because a file appearing,
+    moving or being truncated changes the checkpoint even when no array byte does.
+    """
+    h = hashlib.sha256()
+    total = 0
+    for f in sorted(root.rglob("*")):
+        if not f.is_file():
+            continue
+        h.update(f"{f.relative_to(root).as_posix()}\0{f.stat().st_size}\0".encode())
+        with f.open("rb") as fh:
+            while chunk := fh.read(1 << 22):
+                h.update(chunk)
+        total += f.stat().st_size
+    return h.hexdigest(), total
+
+
 def _fail(msg: str) -> None:
     raise SystemExit(f"REFUSING TO EXPORT — {msg}")
 
@@ -260,7 +288,12 @@ def main(args: Args) -> None:
                 "attn_vec_merge_provenance": "no weights in this bundle"}
                if args.no_params else
                inspect_weights(torch_dir / "model.safetensors", args.assert_merge))
+    # The upstream end of the lineage: bind the checkpoint by content, not by name.
+    src_sha, src_bytes = hash_params_tree(ckpt / "params")
     manifest |= {
+        "source_checkpoint": ckpt.as_posix(),
+        "source_params_sha256": src_sha,
+        "source_params_bytes": src_bytes,
         "bundle_format": weights["bundle_format"],
         "attn_vec_merge": weights["attn_vec_merge"],
         # Binds every claim above to the bytes they describe. Compare this, not the name
@@ -365,6 +398,8 @@ def main(args: Args) -> None:
 
     size = sum(f.stat().st_size for f in out.rglob("*") if f.is_file()) / 1e9
     print(f"\nBundle written: {out}  ({size:.2f} GB)")
+    print(f"  source_params_sha256 {src_sha[:16]}\u2026  ({src_bytes / 2**30:.2f} GiB "
+          f"at {ckpt}/params)")
     print(f"  prompt_contract_hash {manifest['prompt_contract_hash']}")
     print(f"  style {manifest['prompt_style']}  seq {manifest['total_sequence_length']}"
           f"  chunk {manifest['control']['chunk_seconds']:.3f}s")
