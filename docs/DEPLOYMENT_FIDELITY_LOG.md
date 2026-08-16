@@ -728,6 +728,142 @@ pytest가 dev 의존성으로 있어 안 터지고, 젯슨 venv에선 터진다)
 
 ---
 
+# D1 — Related work (학술 위치)
+
+> ⚠️ **읽기 수준 표시.** 아래는 **abstract·검색 요약 수준**에서 확인한 것이다. `✔`는 원문
+> abstract를 직접 확인한 항목, `○`는 검색 요약만 본 항목이다. **투고 전 `○` 전부 원문을
+> 읽어야 한다.** 특히 D1.1의 "선행 조건 진술 부재"는 부정 주장이라 가장 위험하다.
+
+이 작업이 서는 자리는 네 갈래의 **사이**다. 각 갈래는 이 문제의 절반씩만 다룬다.
+
+## D1.1 LoRA와 merge 속성 — 조건은 있는데, 그건 *존재*의 조건이다
+
+LoRA(Hu et al., ICLR 2022)의 핵심 판매 문구 하나가 **"추가 추론 지연 없음"**이고, 그건
+전적으로 어댑터를 base weight로 **접을 수 있다**는 데서 온다 `○`. 접지 못하면 그 주장이
+사라진다. 그래서 "언제 접을 수 있는가"는 이 문헌이 실제로 묻는 질문이고, **답도 있다**:
+
+> **추론 시점에 선형이면 접힌다.** 학습 중에만 비선형인 방법(Type-1)은 추론에서 affine으로
+> 환원되어 mergeable하고, 추론에서도 비선형을 유지하는 방법(CeRA 류, Type-2)은
+> non-mergeable이다 `○`. DoRA는 magnitude를 분리하므로 병합 절차 자체가 달라진다 `○`.
+
+**여기가 이 논문의 진입점이다.** 선형성은 **등가 weight의 존재**를 결정한다. 그런데 문헌
+어디에도 **그 weight를 어떻게 구성하는가**가 행렬 밖에서 진술되어 있지 않다. 모두가 쓰는
+구성은 `W + BA` 하나뿐이고, 그건 **수축 축이 하나일 때만** 옳다.
+
+```
+선형이다            → 등가 weight가 존재한다            (문헌이 답한 것)
+W + BA 로 구성한다  → 수축 축이 하나일 때만 옳다        (아무도 안 적은 것)
+```
+
+openpi의 출력 투영 어댑터는 `x`에 대해 **완전히 선형**이다. 문헌의 조건을 통과한다.
+그런데도 `W + A@B`는 그 어댑터가 아니다 (§4.8 X1, rel 6.2e-01). **존재와 구성이 갈리는
+지점이 여기고, 이 논문은 구성 쪽에 있다.**
+
+⚠️ **부정 주장이라 확인이 필요하다.** "행렬 밖 구성 규칙을 진술한 선행 연구가 없다"는
+D1에서 가장 반박당하기 쉬운 문장이다. 투고 전 최소한 LoRA variant 서베이 1편
+(*A Unified Study of LoRA Variants*, arXiv 2601.22708 `○`)과 PEFT 문서를 원문으로 훑고,
+반례가 있으면 **주장을 "생태계 구현에 반영되어 있지 않다"로 약화**시켜야 한다. §4.8이
+그 약한 버전은 이미 증명한다.
+
+## D1.2 tensor-structured LoRA — 대상은 커지는데 fold는 따라오지 않는다
+
+어댑터를 행렬이 아니라 **고차 텐서**에 붙이는 흐름이 있다. TensLoRA(Marmoret et al.,
+arXiv 2509.19391) `✔`는 LoRA 갱신을 고차 텐서로 묶는 통합 프레임을 제시하고, head별
+행렬을 새 축으로 쌓은 3차 텐서 `W₀ ∈ ℝ^(d×d_h×h)`에 텐서 분해를 적용하는 변형을 다룬다.
+MTLoRA·MTL-LoRA 등 multi-task 계열도 축을 늘린다 `○`.
+
+**TensLoRA abstract는 병합을 다루지 않는다** `✔`. 즉 **적용 대상은 정확히 우리 연산자
+class로 넓어지는 중인데, 그 class에서 fold를 어떻게 하는지는 열려 있다.** 이건 우리
+결과가 openpi 국소 사건이 아니라는 두 번째 근거다 (첫 번째는 §4.8).
+
+## D1.3 tensor program rewrite 검증 — 기계는 있는데, 이 rewrite는 그 안에 없다
+
+fold는 **einsum 그래프 위의 대수적 rewrite**다. 2단 수축을 1단으로 바꾸는 것. 이건 텐서
+컴파일러가 하는 일과 **같은 종류의 변환**이고, 그 분야는 이미 이걸 검증한다:
+
+| | 무엇 |
+|---|---|
+| TASO (SOSP'19) `○` | 검증된 연산자 명세로 그래프 치환을 자동 생성 |
+| PET (OSDI'21) `○` | 부분 등가 rewrite + 보정 커널 |
+| Tensat (MLSys'21) `○` | equality saturation 재구현. **의미 정확성 보장은 없음** |
+| **TensorRight (POPL'25)** `○` | **임의 rank·size에 대해 텐서 그래프 rewrite를 자동 검증.** aggregated-axis로 축 개수가 무한한 경우를 다루고, XLA algebraic simplifier 규칙 175개 중 **115개를 일반형으로 증명**. 비교 대상 bounded 검증기는 18개만 표현 가능 |
+| PolyJuice (OOPSLA'24) `○` | 텐서 컴파일러의 mis-compilation 버그 탐지 |
+
+**우리 rewrite는 어느 rule set에도 없다.** 이유는 그게 컴파일러 안이 아니라 **응용 수준의
+변환 스크립트 안**에 있기 때문이다 — 체크포인트를 JAX에서 PyTorch로 옮기는 코드. 컴파일러
+IR을 통과하지 않으므로 TensorRight 류의 기계가 닿지 않는다.
+
+**대비를 정확히 쓴다.** TensorRight는 훨씬 강력한 도구다 — SMT, 임의 rank, 121개 규칙 표현.
+우리는 그런 걸 만들지 않았다. 우리가 한 건 **이 한 rewrite family에 대해, 문자열에서 바로
+읽히는 판정 가능한 술어**(`O`)와 그걸 강제하는 fail-closed 게이트다. 주장은 "더 낫다"가
+아니라 **"검증 기계가 닿지 않는 곳에 이 rewrite가 있고, 거기에 맞는 값싼 술어가 있다"**이다.
+
+## D1.4 모델 변환 실패 — 가장 가까운 갈래이고, 여기가 진짜 gap이다
+
+Jajal et al., *Analysis of Failures and Risks in Deep Learning Model Converters: A Case
+Study in the ONNX Ecosystem* (ISSTA'24, arXiv 2303.17708) `✔` — 개발자 설문 N=92,
+PyTorch·TensorFlow의 ONNX 변환 이슈 N=200 분석. 원문 수치:
+
+> **node conversion 단계가 결함의 ~75%**를 차지하고, **보고된 실패의 33%가 의미적으로
+> 잘못된 모델**과 관련된다. 그리고 — **"의미적으로 잘못된 모델의 원인은 포착하기
+> 어렵다(elusive)."**
+
+마지막 문장이 이 논문의 위치다. **우리 사건은 정확히 그 33% 칸에 들어가는 한 사례이고,
+그 elusive한 원인을 한 class에 대해 이름 붙인 것이다.**
+
+관련: FetaFix (변환 결함 국소화·수리, arXiv 2312.15101) `○`, 그리고 프레임워크 간
+차등 테스트 계열 — CRADLE(ICSE'19), LEMON, Audee, Muffin(ICSE'22), NNSmith(ASPLOS'23) `○`.
+
+**그런데 이 계열의 방법이 우리 결함을 못 잡는다.** 이유가 중요하다:
+
+1. **차등 테스트는 두 구현을 비교한다.** 여기서는 JAX 쪽 einsum도, PyTorch 쪽 matmul도
+   **각자 정확하다.** 어느 연산자도 잘못 구현되지 않았다.
+2. **결함은 두 구현 *사이*의 weight 변환에 있다.** 연산자 대응 문제가 아니라, 옮기기 전에
+   수행하는 **대수적 재구성**의 문제다.
+3. **기준으로 삼을 참조 구현이 없다.** ONNX 계열이 되는 건 양쪽에 정답 연산자가 있기
+   때문이다. einsum-LoRA fold에는 **정답 구현 자체가 존재하지 않는다** — gemma의
+   `fuse_params()`가 `NotImplementedError`다 (§4.8).
+4. **shape·dtype·키가 전부 일치한다.** 구조적 검사가 전부 통과한다 (§1.2).
+
+그래서 이 결함은 그 분야의 도구로 **탐지 대상이 아니었다.** 값을 비교하는 게이트를
+직접 놓아야 했고, 그게 §3.2다.
+
+## D1.5 한 문단 positioning (본문에 이 순서로)
+
+> LoRA 문헌은 어댑터가 **언제** 접히는지 답한다 — 추론 시점 선형성. 그러나 **어떻게**
+> 접히는지는 행렬 경우에 대해서만 정착되어 있고(`W + BA`), 어댑터가 다축 einsum 연산자에
+> 붙는 순간 그 구성은 더 이상 fold가 아니다. 텐서 컴파일러 검증(TensorRight 등)은 이런
+> 종류의 rewrite를 정확히 다루지만, 이 rewrite는 컴파일러가 아니라 응용 수준 변환
+> 스크립트에 있어 그 기계가 닿지 않는다. 모델 변환 실패 연구는 이 실패 양식을 이미
+> 측정했으나 — 보고된 실패의 33%가 의미적으로 잘못된 모델이고 그 원인은 "elusive"라고
+> 기록되어 있다 — 원인을 특정하지 못했다. 우리는 그 elusive한 33% 중 **한 class에 대해**
+> 판정 가능한 구조적 조건을 제시하고, 그 조건이 공개 구현들이 **명시하지 않은 채 기대고
+> 있는** 바로 그 조건임을 보인다.
+
+## D1.6 인용 목록 (bib 작성용)
+
+| key | 항목 | 확인 |
+|---|---|---|
+| lora | Hu et al. LoRA. ICLR 2022 | `○` 원문 필요 |
+| tenslora | Marmoret, Bensaid, Lys, Gripon, Leduc-Primeau. TensLoRA. arXiv:2509.19391 (2025-09-22, v3 2026-02-05) | `✔` abstract |
+| loravariants | A Unified Study of LoRA Variants. arXiv:2601.22708 | `○` |
+| dora | Liu et al. DoRA: Weight-Decomposed Low-Rank Adaptation. arXiv:2402.09353 | `○` |
+| jajal | Jajal, Jiang, Tewari, Kocinare, Woo, Sarraf, Lu, Thiruvathukal, Davis. ISSTA'24. arXiv:2303.17708 | `✔` abstract + 수치 |
+| fetafix | FetaFix. arXiv:2312.15101 | `○` |
+| tensorright | Arora, Lu, Jain, Xu, Houshmand, Phothilimthana, Lesani, Narayanan, Srinivasa Murthy, Bodík, Sabne, Mendis. PACMPL 9(POPL), 2025. doi:10.1145/3704865 | `○` |
+| taso | Jia et al. TASO. SOSP 2019 | `○` |
+| pet | Wang et al. PET. OSDI 2021 | `○` |
+| tensat | Yang et al. Equality Saturation for Tensor Graph Superoptimization. MLSys 2021 | `○` |
+| polyjuice | PolyJuice. OOPSLA 2024 | `○` |
+| gemma | google-deepmind/gemma `gemma/peft/` (§4.8) | `✔` 소스 |
+| axlearn | apple/axlearn `axlearn/common/lora.py` (§4.8) | `✔` 소스 |
+| lorax | davisyoshida/lorax (§4.8) | `✔` 소스 |
+| openpi958 | openpi issue #958 (Ret1ehS, 2026-06-01) — `sum_N(B)`를 먼저 진술 | `✔` gh api |
+
+**openpi #958은 반드시 인용한다.** §10에 적힌 대로 `sum_N(B)`는 우리가 발견한 게 아니다.
+우리 기여는 그걸 **식에서 유도하고, 일반화하고, 게이트로 강제하고, 물리 거동까지 추적한**
+것이다. 이 구분을 흐리면 D1 전체의 신뢰가 무너진다.
+
 # 8. 게이트 현황 (2026-08-15)
 
 | | | 근거 |
@@ -740,11 +876,11 @@ pytest가 dev 의존성으로 있어 안 터지고, 젯슨 venv에선 터진다)
 | ⑤ 일반성 (외부) | 🟢 | **3개 외부 프로젝트 6 lowering, 불일치 0** (§4.8) |
 | ⑥-A 실기 (기존 ckpt) | 🟢 | 봉투 1.2%→100%, 파지점 547.6→3.6 mm |
 | ⑥-B 독립 재현 | 🔴 | 새 카메라 배치 · 새 수집 대기 |
-| ⑦ 대안 대비 | 🟢 | Table 1 |
+| ⑦ 대안 대비 | 🟢 | Table 1 + 외부 어댑터 Table 2 (§4.8) |
 | ⑧-A 비용 (RTX) | 🟢 | +0.45%, sd 안 |
 | ⑧-B 비용 (Jetson) | 🟢 | −0.18%, sd 안 |
 
-**남은 것은 ⑥-B 하나다.**
+**게이트에서 남은 것은 ⑥-B 하나다.** (게이트 밖 잔여는 §12.)
 
 ⑤는 2026-08-16에 **외부 증거로 갱신됐다.** 이전에는 내가 쓴 합성 식만 있었고,
 그건 술어가 유용하다는 증거이지 einsum-LoRA의 성질이라는 증거가 아니었다. §4.8은
@@ -790,6 +926,21 @@ checkpoint 두 갈래 변환으로 이미 닫혔다.
 
 ---
 
+# 12. 남은 작업 (2026-08-16)
+
+| 항목 | 상태 | 다음 행동 |
+|---|---|---|
+| #1 외부 방정식 앵커링 | ✅ | §4.8, `lora_fold_external_test.py` |
+| #2 §6 매핑 / #3 baseline 외부 행 / #4 사전성 / #7 Intro 순서 | ✅ | C4 머리말, §4.8 Table 2, 4.1 각주, §11 |
+| **D1 related work** | 🟡 **초안 완료** | `○` 표시 항목 원문 확인. **D1.1의 부정 주장이 최우선** |
+| bundle hash 재분류 | 🔲 | **통계보다 먼저.** `e7_bundle_v1_fixed`(vs ordinary 0.0184)가 어느 rollout에 쓰였는지 확정, 아니면 배제 |
+| derived 4.9% vs runtime 0.0% | 🔲 | envelope-out 차이가 소수 outlier 프레임인지 분포 전체인지 확인 |
+| Jetson trial-level | 🔲 | 10·10·30 per-run 값 대기 |
+| ⑥-B 독립 재현 | 🔲 | 새 카메라 배치 + 수집 대기 |
+
+**라벨 충돌 미해결**: 내 A/B/C(runtime/naive/derived) vs 젯슨의 B=runtime. 논문 쓰기 전에
+하나로 통일할 것.
+
 # 9. 파일·커밋 색인
 
 ## 커밋
@@ -822,7 +973,7 @@ d24fb4a   Correct the reason the rope alias is moved
 
 ```
 docs/LORA_FOLD_PROPOSITION.md          Proposition 1, 증명, Corollary, Table 1
-docs/E7_DEPLOYMENT_FIDELITY_LOG.md     이 문서
+docs/E7_DEPLOYMENT_FIDELITY_LOG.md     이 문서 (§D1 related work 포함)
 examples/lora_fold_property_test.py    2,160 configurations
 examples/lora_fold_topology_test.py    15 topologies / 2,700 cases (FAMILY 원본)
 examples/lora_fold_proposition_test.py 증명–코드 일치 (FAMILY import)
@@ -874,8 +1025,26 @@ checkpoints/pi05_e7_grounded_lora/e7_grounded_v1/
 
 # 11. 논문 4줄
 
+## Abstract에 들어갈 문장 (headline)
+
+> **공개 JAX einsum-LoRA 생태계에 weight fold 참조 구현이 존재하지 않는다.** 접기를
+> 시도하지 않은 구현들은 문제를 회피했고, 실제로 시도한 유일한 공개 구현은 무너졌다.
+> 그리고 안전한 쪽조차 **어디에도 명시되지 않고 테스트되지도 않는 불변식** — up-projection에
+> 수축 label이 남지 않는다 — 에 기대고 있다. 우리는 그 불변식을 식에서 판정 가능한 조건으로
+> 적고, 강제하고, 위반이 실제 로봇 거동으로 전파되는 경로를 정량화한다.
+
+**이건 버그 리포트가 아니라 관행이 모르고 기대고 있는 조건의 발굴이다.** LoRA 문헌은
+어댑터가 *언제* 접히는지 답하지만(추론 시점 선형성), *어떻게* 접히는지는 행렬 경우에만
+정착되어 있다 (§D1.1).
+
+**분모 주의.** "`O ≠ ∅`는 openpi 하나뿐"을 약점으로 쓰지 말 것. **fold를 실제로 시도한
+공개 구현이 하나뿐이었고 그 하나가 무너졌다** — 모수 1, 실패 1이다.
+
+
 **C1 Problem.** Tensor-structured einsum LoRA의 cross-framework 배포에서 통상적인
-matrix-style folding이 학습된 operator semantics를 보존하지 않을 수 있다. 실패는 조용하다 —
+matrix-style folding이 학습된 operator semantics를 보존하지 않을 수 있다. 선형성은 등가
+weight의 **존재**를 보장하지만 **구성**을 주지 않으며, 생태계가 쓰는 유일한 구성
+(`W + BA`)은 수축 축이 하나일 때만 옳다. 실패는 조용하다 —
 키·shape·dtype이 동일해 strict 로딩이 통과하고, 증상은 "학습 부족"과 구분되지 않는다.
 
 > **Introduction 순서 (반드시)** — 문제 class에서 시작한다. 사건에서 시작하지 않는다.
@@ -911,9 +1080,13 @@ deployment behavior(bundle-only, bootstrap CI) → 실제 로봇(관절 봉투 1
 547.6→3.6 mm). 두 하드웨어에서 **추가 inference overhead 없이**(RTX +0.45%, Jetson −0.18%,
 둘 다 sd 안) reference semantics를 복원한다.
 
-> From a known OpenPI-specific merge exception, we derive an equation-driven LoRA lowering
-> rule and a fail-closed parity gate, then quantify how violating this contract propagates
+> Public einsum-LoRA implementations rely on an invariant none of them states: that the
+> up-projection carries no contracted label. We name it, derive the fold that holds without
+> it, enforce it with a fail-closed parity gate, and quantify how violating it propagates
 > from operator error to physical robot behavior.
+>
+> *(이전 판: "From a known OpenPI-specific merge exception, we derive..." — 사건에서
+> 시작하는 문장이라 폐기. 사건은 §evidence에 둔다.)*
 
 ## Scope (본문에 명시할 것)
 
