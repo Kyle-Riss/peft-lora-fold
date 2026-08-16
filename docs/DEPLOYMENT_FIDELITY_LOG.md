@@ -1664,5 +1664,19 @@ deployment behavior(bundle-only, bootstrap CI) → 실제 로봇(관절 봉투 1
 | Jetson trial-level | 🔲 | 10·10·30 per-run 값 대기 |
 | ⑥-B 독립 재현 | 🔲 | 새 카메라 배치 + 수집 대기 |
 
-**라벨 충돌 미해결**: 내 A/B/C(runtime/naive/derived) vs 젯슨의 B=runtime. 논문 쓰기 전에
-하나로 통일할 것.
+## 라벨 규약 (2026-08-16 확정) — 글자를 버리고 이름을 쓴다
+
+학습서버의 `A/B/C`(runtime/naive/derived)와 젯슨의 `B=runtime`이 충돌했다. 글자는 어느
+쪽으로 통일해도 다른 쪽 기록을 소급해 다시 읽어야 하므로, **글자를 폐기**한다. 이후 모든
+문서·스크립트·회신은 세 팔을 다음 이름으로만 부른다:
+
+| 이름 | 번들 | `attn_vec` 표현 | 텐서 수 | `weights_sha256[:16]` |
+|---|---|---|---|---|
+| **runtime** | `e7_bundle_v1_fixed` | 어댑터가 그래프에 남음 (미병합 base W) | 884 | `9ce49845d2ac41ce` |
+| **ordinary** | `e7_bundle_v1` | `W + A@B` — 결함 fold | 848 | `481038b50e0eb4fe` |
+| **derived** | `e7_bundle_v1_merged` | `W + A@(Σ_N B)` — 식에서 유도 | 848 | `f648be200b6ca8f1` |
+
+⚠️ **디렉터리 이름으로 부르지 말 것.** `_fixed`가 runtime이고 `_merged`가 derived인데
+이름은 그렇게 말하지 않는다 — 이것이 §4.10이 지목한 실패 그 자체다. 애매하면 해시로 부른다.
+
+`naive`는 §4.2/Table 2의 **baseline 이름**(`_naive`)과 충돌하므로 번들 이름으로 쓰지 않는다.
