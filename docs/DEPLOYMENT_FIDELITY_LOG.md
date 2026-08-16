@@ -463,14 +463,33 @@ device synchronize, batch 1, horizon 16, noise 고정, compile 비활성.
 |---|---|---|---|
 | **RTX A5000** mean `[R]` | 176.67 ms | 163.22 | **163.95** |
 | p50 / p95 / p99 | 176.28 / 180.90 / 182.35 | 162.85 / 166.50 / 169.15 | 163.54 / 167.87 / 170.06 |
+| **sd** (n=500) | **2.14** | **1.67** | **2.10** |
 | peak | 7.12 GiB | 7.11 | 7.11 |
 | **Jetson AGX Orin** mean `[J]` | 2957.3 ms | 2817.7 | **2812.6** |
 | 정확 | 기준 | cos 0.72172 ✗ | **cos 1.00000 ✓** |
 
 ```
-C − B    RTX  +0.73 ms (+0.45%)      Jetson  −5.1 ms (−0.18%)     둘 다 sd 안
+C − B    RTX  +0.73 ms (+0.45%)      Jetson  −5.1 ms (−0.18%)
 A → C    RTX −12.71 ms (−7.2%)       Jetson −144.7 ms (−4.9%)
 ```
+
+🔴 **2026-08-16 통계 정정 — "둘 다 sd 안"은 틀린 통계였다.** 개별 호출의 sd(≈2 ms)와
+**평균의** 차이를 비교한 것이다. n=500이므로 평균의 SE는 sd/√500 ≈ 0.08~0.10 ms이고:
+
+```
+C − B = +0.73 ms      SE(diff) 0.120      t = 6.1      95% CI  +0.49 … +0.97 ms
+```
+
+**분해 가능하다.** "노이즈 안"이라고 쓸 수 없다. 정확한 진술은 두 가지다:
+
+1. **크기**: +0.45%이고 개별 호출 sd의 **0.35배**다 — 분해는 되지만 배포상 무의미하다.
+2. ⚠️ **귀속 불가**: A·B·C를 **한 프로세스에서 순차 측정**했으므로 0.7 ms의 계통 차이를
+   fold 때문이라고 단정할 수 없다(클럭·열 드리프트와 교락). 귀속하려면 조건 순서를
+   무작위 교차해야 한다. **하지 않았으므로 주장하지 않는다.**
+
+논문의 하중은 여기 걸려 있지 않다. 걸려 있는 것은 **A → C의 −12.71 ms (−7.2%)**이고,
+이건 측정 분해능의 100배라 순서 교락으로 설명되지 않는다. 즉 *"정확성이 공짜다"*는
+**런타임 어댑터 대비**로 말해야 하고, naive fold 대비 0.45%는 부록으로 내린다.
 
 정확성(A 기준, 같은 실행에서 측정) `[R]`:
 
@@ -1600,8 +1619,8 @@ weight의 **존재**를 보장하지만 **구성**을 주지 않으며, 생태�
 프로젝트가 이미 배포한 6 lowering(불일치 0, out-of-sample)** → 실제 VLA action
 expert(2,160 configurations) → multi-step flow integration(E6/E7 두 embodiment) → paired
 deployment behavior(bundle-only, bootstrap CI) → 실제 로봇(관절 봉투 1.2%→100%, 파지점
-547.6→3.6 mm). 두 하드웨어에서 **추가 inference overhead 없이**(RTX +0.45%, Jetson −0.18%,
-둘 다 sd 안) reference semantics를 복원한다.
+547.6→3.6 mm). 두 하드웨어에서 **런타임 어댑터 대비 추가 비용 없이**(RTX −7.2%, Jetson
+−4.9%) reference semantics를 복원한다.
 
 > Public einsum-LoRA implementations rely on an invariant none of them states: that the
 > up-projection carries no contracted label. We name it, derive the fold that holds without
