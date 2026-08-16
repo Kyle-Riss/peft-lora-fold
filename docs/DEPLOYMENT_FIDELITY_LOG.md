@@ -117,6 +117,27 @@ step이 매번 이미 틀린 상태에서 출발하면서 증폭된다.
 
 # C2 — 이론: 식에서 규칙을 유도한다
 
+## 2.0 존재 vs 구성 — 이 논문이 서는 자리
+
+LoRA 문헌은 "언제 접을 수 있는가"에 **이미 답했다.** 추론 시점에 선형이면 접힌다. 학습
+중에만 비선형인 방법은 추론에서 affine으로 환원되어 mergeable하고, 추론에서도 비선형을
+유지하는 방법은 non-mergeable이다 (§D1.1).
+
+그 답은 **존재**의 답이다. **구성**의 답이 아니다.
+
+```
+존재    선형이면 등가 weight 가 존재한다            ← 문헌이 답한 것
+구성    그 weight 를 어떻게 만드는가                ← 생태계가 쓰는 답은 하나뿐: W + A@B
+                                                     그건 수축 축이 하나일 때만 옳다
+```
+
+**openpi의 출력 투영 어댑터는 `x`에 대해 완전히 선형이다.** 문헌의 조건을 통과한다. 등가
+weight는 실제로 존재한다 — §2.1이 그걸 준다. 그런데 `W + A@B`는 **그 weight가 아니다**
+(§4.8 X1, rel 6.2e-01).
+
+**Proposition 1은 존재 정리가 아니라 구성 규칙이다.** 문헌이 존재를 보장한 자리에서,
+그 대상을 실제로 적어준다.
+
 ## 2.1 규칙
 
 ```
@@ -202,6 +223,13 @@ A3를 위반하면 `eqn_a`가 rank를 즉시 합산해 **접을 병목 자체가
 | 값 위조 `'folded'` | 🔴 거부 (불일치) |
 
 ⚠️ **존재 검사만 두면 변환기가 되돌아간 번들을 통과시킨다.**
+
+🔴 **2026-08-16 정정 — 이 검사는 3-상태 공간에 2-상태 판정을 건다.** 실제 산출물은 세
+가지다: ordinary fold / derived fold / **미병합 runtime**. 그런데 `e7_bundle_v1`(결함)과
+`e7_bundle_v1_fixed`(runtime)의 **manifest가 byte 단위로 동일**하다 — 둘 다
+`bundle_format: pytorch_lora_merged`이고 둘 다 `attn_vec_merge` 키가 없다. 위 표의
+"옛 번들 → 거부"는 runtime 번들도 함께 거부한다(안전한 방향의 false reject). 하지만
+**결함 번들과 runtime 번들을 서로 구별하지는 못한다.** 상세·조치는 **§4.9**.
 
 ## 3.4 게이트의 한계 (scope로 명시할 것)
 
@@ -449,11 +477,22 @@ base 식도, 텐서 shape도 같은데 판정이 갈린다. 4.2에서 "위치로
 외부 확증이다.
 
 **그리고 X3·X5 어디에도 그 이유가 적혀 있지 않다.** gemma의 역할 분할
-(`_einsum_utils.py`의 `in_dims`/`out_dims`/`untouched_dims`)은 분명히 의도된 설계지만,
-의도는 **올바른 forward를 만드는 것**이지 fold 가능성이 아니다. `_einsum_utils_test.py`는
-세 예제에 대한 **문자열 동등성만** 검사하고 구조적 불변식은 검사하지 않는다. 게다가
-`fuse_params()`가 미구현이라, 누가 label 배치를 바꿔 `O ≠ ∅`로 만들어도 **수치로 실패할
-테스트가 존재하지 않는다.** 불변식은 성립하고 있지만 명시되지도, 보호되지도 않는다.
+(`_einsum_utils.py`의 `in_dims`/`out_dims`/`untouched_dims`)은 분명히 **의도된 설계**다.
+다만 그 설계의 **진술된 목적은 올바른 forward를 만드는 것**이지 fold 가능성이 아니다.
+`_einsum_utils_test.py`는 세 예제에 대한 **문자열 동등성만** 검사하고, `O = ∅`이라는
+구조적 불변식은 어디서도 진술되지 않는다.
+
+⚠️ **주어를 정확히 쓸 것.** "gemma가 이 불변식을 보호하지 않는다"고 쓰면 정당한 반문이
+온다 — *수행하지도 않는 연산의 불변식을 왜 gemma가 보호해야 하나?* 맞는 말이다. 주어는
+gemma가 아니라 **downstream 소비자**다:
+
+> gemma 자체는 fold를 수행하지 않으므로 이 불변식을 보호할 의무가 없다. 문제는 이 가중치를
+> **접으려는 쪽**이 의존해야 할 조건이 소스 어디에도 기록되어 있지 않고, 상류에서 label
+> 배치가 바뀌어도 **그 사실을 알 방법이 없다**는 것이다. `fuse_params()`가 미구현이라
+> 수치로 실패할 테스트도 존재하지 않는다.
+
+이게 "생태계에 계약이 없다"는 논문 주장과 정확히 맞물리는 형태다. 불변식은 성립하고 있지만
+**계약으로 존재하지 않는다.**
 
 ### 보조 행 — 술어가 없는 문제를 만들지 않는다는 확인
 
@@ -579,6 +618,116 @@ repositories.** 확인한 것은 전부 openpi vendoring이며 독립 구현이 
   것이 openpi뿐이다 — **모수가 1이고 실패가 1이다.** 이걸 "희귀하다"로 읽으면 안 된다.
 
 재현: `uv run python examples/lora_fold_external_test.py`
+
+## 4.9 번들 재분류 — `_fixed`는 세 번째 fold가 아니었다 `[R]`
+
+**2026-08-16. 이전 판정을 정정한다.** `e7_bundle_v1_fixed`를 "ordinary도 derived도 아닌
+제3의 상태 → rollout에서 배제해야 함"으로 적었었다. **틀렸다.** 그건 runtime 번들이다.
+
+### 텐서 집합이 먼저 말한다
+
+| 번들 | 텐서 | 크기 (bytes) | `o_lora_a/b` | sha256[:16] | 생성 |
+|---|---|---|---|---|---|
+| `e7_bundle_v1` | **848** | 7,234,983,616 | 없음 | `481038b50e0eb4fe` | 08-12 12:10 |
+| `e7_bundle_v1_fixed` | **884** | 7,240,887,112 | **36개** | `9ce49845d2ac41ce` | 08-12 22:07 |
+| `e7_bundle_v1_merged` | **848** | 7,234,983,616 | 없음 | `f648be200b6ca8f1` | 08-13 13:17 |
+
+크기 차 **5,903,496 B**가 정확히 맞는다:
+
+```
+o_lora_a (8,256,16) bf16 =  65,536 B
+o_lora_b (8,16,1024) bf16 = 262,144 B
+합 327,680 × 18 layers   = 5,898,240 B   + 헤더 증가 5,256 B  = 5,903,496 B  ✓
+```
+
+### 가중치가 확정한다
+
+layer 0·9·17에서 `o_proj.weight`를 재구성해 대조 (`base`는 `_fixed`의 값):
+
+| 후보 | vs `v1` | vs `_merged` |
+|---|---|---|
+| `base` (미병합) | 1.85e-02 | 6.53e-02 |
+| `base + ordinary` | **1.66e-03** | 5.95e-02 |
+| `base + derived` | 5.93e-02 | **1.67e-03** |
+
+잔차 1.66e-03이 **두 번들·세 레이어에서 동일**하다 — bf16 반올림의 서명이지 불일치가 아니다.
+
+```
+e7_bundle_v1         =  base + ordinary fold        DEFECTIVE
+e7_bundle_v1_fixed   =  base (미병합) + 그래프 내 어댑터   RUNTIME (= 기준)
+e7_bundle_v1_merged  =  base + derived fold         CORRECTED
+```
+
+`|dW_ord|/|W|` = 0.0184 / 0.0160 / 0.0149 (L0/L9/L17), `|dW_der|/|W|` = 0.0653 / 0.0707 /
+0.0634. **이전에 "`_fixed` vs ordinary 0.0184"라고 적힌 수치는 `_fixed`가 base였기 때문에
+나온 `|dW_ord|/|W|` 그 자체였다.** 제3의 fold가 아니었다.
+
+### 정책 출력에서 확인 — 18 프레임 × 3 고정 노이즈
+
+runtime 번들을 기준으로 (JAX와 동일하게 어댑터를 평가하는 유일한 조건):
+
+| 번들 | rel | cos | max\|Δ\| (°) | chunk당 \|Δ\| (°) |
+|---|---|---|---|---|
+| `_fixed` (runtime) | 0 | 1.00000 | 0 | 0 |
+| `v1` (ordinary) | **0.7398** | **0.83069** | **2.2718** | **4.5767** |
+| `_merged` (derived) | **0.0025** | **1.00000** | **0.0141** | **0.0070** |
+
+**`_merged` ≡ `_fixed`다.** chunk당 0.0070°는 bf16 잔차이며, `v1`의 4.5767°보다 **654배**
+작다. 따라서:
+
+> **`_fixed`로 돌린 rollout은 오염이 아니다.** 의미적으로 corrected 군에 속한다. 다만
+> **산출물이 다르므로 paired 비교에서는 별도 라벨**이어야 한다 (§4.5 pairing 규칙).
+
+### 🔴 우리 provenance의 구멍 — §3.3을 정정해야 한다
+
+**`v1`과 `_fixed`의 manifest가 byte 단위로 동일하다.**
+
+```
+$ diff <(json v1/manifest.json) <(json v1_fixed/manifest.json)
+(차이 없음)
+```
+
+둘 다 `"bundle_format": "pytorch_lora_merged"`라고 주장하고, 둘 다 `attn_vec_merge` 키가
+**없다.** 그런데 하나는 결함 fold이고 하나는 미병합 runtime이다.
+
+1. **`_fixed`의 `bundle_format`은 거짓이다.** 병합되지 않았는데 `pytorch_lora_merged`라고
+   적혀 있다.
+2. **§3.3의 검사는 3-상태 공간에 2-상태 판정을 건다.** 키가 있으면 통과, 없으면 "옛 번들"로
+   거부 — 그래서 `_fixed`는 **의미적으로 정확한데도 거부**된다 (false reject). 안전한
+   방향의 오류지만, **`v1`과 `_fixed`를 구별하지는 못한다.**
+3. 이름도 함정이다. `v1_fixed`는 이름만 보면 교정본 같지만 교정본은 `v1_merged`다.
+
+**조치 (변환기 수정 필요):**
+
+```
+manifest.attn_vec_merge ∈ { "head_summed", "runtime", "ordinary" }   ← 3-상태로
+manifest.bundle_format  = "pytorch_lora_runtime"  (미병합 번들)
+manifest.weights_sha256 = <model.safetensors 해시>                    ← 이름 의존 제거
+```
+
+**지금 당장 구별하는 방법 (젯슨용):** manifest를 믿지 말고 **텐서를 센다.**
+
+```
+884 tensors / o_lora_a 키 존재  → runtime  (= corrected 군)
+848 + attn_vec_merge:head_summed → corrected
+848 + 키 없음                    → DEFECTIVE
+```
+
+또는 sha256 앞 16자리로 직접 대조 (위 표).
+
+### 🟡 젯슨에 물어야 할 것 — 이거 없이는 §4.6 통계를 확정할 수 없다
+
+각 rollout이 **어느 해시**를 실행했는지. **manifest로 판별하지 말 것** — `v1`과 `_fixed`가
+구별되지 않는다. 필요한 것:
+
+| 질문 | 형식 |
+|---|---|
+| run별 번들 | `run_id → sha256[:16]` 또는 `run_id → 텐서 개수` |
+| 특히 | 기존 "runtime arm" 그룹이 `_fixed`(`9ce49845`)를 쓴 게 맞는지 |
+| 그리고 | "merged" 그룹 42/43/47/48/49가 전부 `f648be20`인지, 일부가 `9ce49845`인지 |
+
+**시간 순서상 위험 구간이 있다.** `_fixed`(08-12 22:07)가 `_merged`(08-13 13:17)보다
+**15시간 먼저** 만들어졌다. 그 사이에 돈 rollout이 있으면 `_fixed`다.
 
 # 5. 변환과 별개인 두 문제
 
@@ -763,11 +912,45 @@ openpi의 출력 투영 어댑터는 `x`에 대해 **완전히 선형**이다. �
 그런데도 `W + A@B`는 그 어댑터가 아니다 (§4.8 X1, rel 6.2e-01). **존재와 구성이 갈리는
 지점이 여기고, 이 논문은 구성 쪽에 있다.**
 
-⚠️ **부정 주장이라 확인이 필요하다.** "행렬 밖 구성 규칙을 진술한 선행 연구가 없다"는
-D1에서 가장 반박당하기 쉬운 문장이다. 투고 전 최소한 LoRA variant 서베이 1편
-(*A Unified Study of LoRA Variants*, arXiv 2601.22708 `○`)과 PEFT 문서를 원문으로 훑고,
-반례가 있으면 **주장을 "생태계 구현에 반영되어 있지 않다"로 약화**시켜야 한다. §4.8이
-그 약한 버전은 이미 증명한다.
+### D1.1a 부정 주장의 처리 — 퇴로가 아니라 프로토콜
+
+"행렬 밖 구성 규칙을 진술한 선행 연구가 없다"는 D1에서 가장 반박당하기 쉬운 문장이다.
+**부정 주장은 반증 불가라서 위험하다.** 표준 처리는 퇴로가 아니라 **검색 프로토콜을 명시**해
+반증 가능한 주장으로 바꾸는 것이다.
+
+```
+"선행 연구가 없다"            반증 불가, 반례 하나에 논문이 흔들림
+      ↓
+"아래 절차로 N건을 검토했고    검증 가능, 반례가 나오면 프로토콜의 한계로 처리됨
+ 해당 진술을 찾지 못했다"
+```
+
+**supplementary에 이 형식으로 기재한다.**
+
+| 항목 | 내용 |
+|---|---|
+| 기간 | 2021-06 (LoRA arXiv) ~ 2026-08 |
+| venue | NeurIPS · ICML · ICLR · ACL/EMNLP · MLSys · POPL/PLDI/OOPSLA · ICSE/FSE/ISSTA/ASE + arXiv cs.LG/cs.PL/cs.SE |
+| 질의어 | `LoRA merge weights`, `adapter fold base weight`, `mergeable adapter condition`, `LoRA einsum`, `tensor LoRA merge`, `low-rank adapter multi-head merge`, `attention output projection LoRA merge` |
+| 코드 검색 | GitHub code search: `_make_lora_eqns`, `enable_lora` + `einsum`, `lora` + `einsum_str` |
+| 포함 기준 | 어댑터를 base weight로 접는 **구성 규칙**을 진술한 것 (조건만 진술한 것은 별도 집계) |
+| 제외 기준 | 병합 *성능*만 다룬 것, adapter 합성/라우팅, 행렬 층만 다루는 것 |
+| 기록 | 검토 건수 / 포함 / 제외 / 경계 사례를 표로 |
+
+**현재 진척 (2026-08-16 실측):**
+
+| | 수행 | 결과 |
+|---|---|---|
+| 웹 검색 | 6 질의 | mergeability = **추론 시점 선형성**이라는 조건 진술은 발견. **행렬 밖 구성 규칙 진술은 미발견** |
+| 원문 abstract | 2건 (`jajal`, `tenslora`) | TensLoRA는 병합을 다루지 않음 |
+| 소스 코드 | 5 저장소 9 파일 | §4.8 |
+| GitHub code search | 1 질의 | 125 files / 142 repos, 전부 openpi vendoring |
+
+⚠️ **이건 아직 프로토콜이 아니라 정찰이다.** 위 표의 venue·기간을 실제로 훑은 게 아니라
+일반 웹 검색 6건이다. **투고 전 위 프로토콜을 실제로 실행하고 건수를 기재해야 한다.**
+
+**퇴로는 그대로 둔다.** 반례가 나오면 주장을 **"생태계 구현에 반영되어 있지 않다"**로
+약화시킨다 — §4.8이 그 약한 버전을 이미 증명하므로 논문이 무너지지 않는다.
 
 ## D1.2 tensor-structured LoRA — 대상은 커지는데 fold는 따라오지 않는다
 
@@ -796,6 +979,11 @@ fold는 **einsum 그래프 위의 대수적 rewrite**다. 2단 수축을 1단으
 **우리 rewrite는 어느 rule set에도 없다.** 이유는 그게 컴파일러 안이 아니라 **응용 수준의
 변환 스크립트 안**에 있기 때문이다 — 체크포인트를 JAX에서 PyTorch로 옮기는 코드. 컴파일러
 IR을 통과하지 않으므로 TensorRight 류의 기계가 닿지 않는다.
+
+⚠️ **D1.3이 지금 가장 취약하다.** 이 절의 인용이 전부 `○`(요약만)인데, "검증 기계가
+닿지 않는 곳"이라는 **주장을 지탱하는 절**이다. 그 분야 리뷰어에게 요약 수준 이해는 바로
+걸린다. **`○`로 남은 인용은 투고본에 넣지 않는다** — 읽거나 뺀다. 우선순위는
+TensorRight > PolyJuice > TASO/PET/Tensat.
 
 **대비를 정확히 쓴다.** TensorRight는 훨씬 강력한 도구다 — SMT, 임의 rank, 121개 규칙 표현.
 우리는 그런 걸 만들지 않았다. 우리가 한 건 **이 한 rewrite family에 대해, 문자열에서 바로
@@ -878,13 +1066,18 @@ PyTorch·TensorFlow의 ONNX 변환 이슈 N=200 분석. 원문 수치:
 | ④ 정확성 보장 | 🟢 | 2,160 + 2,700 케이스 + A3 negative test |
 | ⑤ 일반성 (내부) | 🟢 | 15 topology, 4 orphan set, 9개가 openpi 밖 |
 | ⑤ 일반성 (외부) | 🟢 | **3개 외부 프로젝트 6 lowering, 불일치 0** (§4.8) |
-| ⑥-A 실기 (기존 ckpt) | 🟢 | 봉투 1.2%→100%, 파지점 547.6→3.6 mm |
+| ⑥-A 실기 (기존 ckpt) | 🟡 | 봉투 1.2%→100%, 파지점 547.6→3.6 mm. **번들 재분류 완료(§4.9)이나 run→해시 매핑이 젯슨 측 미확인** |
 | ⑥-B 독립 재현 | 🔴 | 새 카메라 배치 · 새 수집 대기 |
 | ⑦ 대안 대비 | 🟢 | Table 1 + 외부 어댑터 Table 2 (§4.8) |
 | ⑧-A 비용 (RTX) | 🟢 | +0.45%, sd 안 |
 | ⑧-B 비용 (Jetson) | 🟢 | −0.18%, sd 안 |
 
-**게이트에서 남은 것은 ⑥-B 하나다.** (게이트 밖 잔여는 §12.)
+**게이트에서 남은 것은 ⑥-B, 그리고 ⑥-A의 run→해시 매핑이다.** (게이트 밖 잔여는 §12.)
+
+⑥-A를 🟢에서 🟡로 내렸다. **수치가 틀렸다는 게 아니라 출처가 확정되지 않았다는 뜻이다.**
+§4.9가 번들 3종을 확정했고 `_fixed`가 오염이 아님(corrected 군)을 보였으므로 **최악의
+시나리오는 사라졌다.** 남은 것은 각 run이 `f648be20`(derived)인지 `9ce49845`(runtime)인지
+라벨링뿐이고, 둘은 정책 출력에서 rel 0.0025로 등가다.
 
 ⑤는 2026-08-16에 **외부 증거로 갱신됐다.** 이전에는 내가 쓴 합성 식만 있었고,
 그건 술어가 유용하다는 증거이지 einsum-LoRA의 성질이라는 증거가 아니었다. §4.8은
@@ -998,6 +1191,9 @@ checkpoints/pi05_e7_grounded_lora/e7_grounded_v1/
 | "teacher-forced split이 리드인 가설을 기각했다" | 두 band 요구량 분포가 안 겹쳐 ratio 비교 해석 불가. 실기가 오히려 가설을 지지 |
 | "byte-identical" | attn_vec만 동일. 나머지는 1 ULP 차이 존재 |
 | "foldable = not orphan" | `attn_vec`은 foldable이다. `standard_merge_safe`가 맞다 |
+| "`e7_bundle_v1_fixed`는 제3의 fold 상태 → rollout에서 배제" | **runtime 번들이다**(884 텐서, `o_lora` 그래프 내 유지). 정책 출력에서 derived와 rel 0.0025로 등가 → corrected 군. §4.9 |
+| "`_fixed` vs ordinary 0.0184 = 둘 다 아님" | `_fixed`가 base(미병합)여서 나온 `\|dW_ord\|/\|W\|` 그 자체였다 |
+| "manifest가 번들을 식별한다" | `v1`과 `_fixed`의 manifest가 byte 동일. 텐서 개수 또는 sha256으로만 구별된다 |
 
 ## 젯슨/사용자가 정정해 준 것
 
@@ -1100,8 +1296,9 @@ deployment behavior(bundle-only, bootstrap CI) → 실제 로봇(관절 봉투 1
 | #1 외부 방정식 앵커링 | ✅ | §4.8, `lora_fold_external_test.py` |
 | #2 §6 매핑 / #3 baseline 외부 행 / #4 사전성 / #7 Intro 순서 | ✅ | C4 머리말, §4.8 Table 2, 4.1 각주, §11 |
 | **D1 related work** | 🟡 **초안 완료** | `○` 표시 항목 원문 확인. **D1.1의 부정 주장이 최우선** |
-| bundle hash 재분류 | 🔲 | **통계보다 먼저.** `e7_bundle_v1_fixed`(vs ordinary 0.0184)가 어느 rollout에 쓰였는지 확정, 아니면 배제 |
-| derived 4.9% vs runtime 0.0% | 🔲 | envelope-out 차이가 소수 outlier 프레임인지 분포 전체인지 확인 |
+| bundle hash 재분류 | 🟢 **학습서버 몫 완료** | §4.9. 번들 3종 확정 + sha256 + 정책 출력 등가성. **남은 것은 젯슨의 run→해시 매핑뿐** |
+| 변환기 manifest 3-상태화 | 🔲 | `attn_vec_merge ∈ {head_summed, runtime, ordinary}`, `bundle_format`에 runtime 구분, `weights_sha256` 추가 (§4.9) |
+| derived 4.9% vs runtime 0.0% | 🟡 **fold 원인 배제됨** | §4.9: derived와 runtime의 정책 출력 차이는 chunk당 **0.0070°** (결함 대비 4.5767°의 1/654). 이 크기로 envelope-out 4.9%p를 만들 수 없다 → **run 간 변동이지 fold 차이가 아니다.** 젯슨 trial-level 값으로 확인 |
 | Jetson trial-level | 🔲 | 10·10·30 per-run 값 대기 |
 | ⑥-B 독립 재현 | 🔲 | 새 카메라 배치 + 수집 대기 |
 
