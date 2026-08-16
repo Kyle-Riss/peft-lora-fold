@@ -231,6 +231,11 @@ A3를 위반하면 `eqn_a`가 rank를 즉시 합산해 **접을 병목 자체가
 ⚠️ criterion의 유용성에 대한 증거이지, `O ≠ ∅`면 항상 깨진다는 정리가 아니다. 특정
 `A, B`가 우연히 일치할 수 있다.
 
+⚠️ **예측 순서 — 여기서는 사전등록이라고 부를 수 없다.** 15개 식은 내가 술어를 쓴 뒤에
+내가 만들었다. 술어가 맞을 식만 골랐다는 반론을 이 표만으로는 배제하지 못한다.
+그 반론을 닫는 것은 **§4.8**이다 — 남이 이미 배포한 lowering을, 읽기 전에 확정된 술어로
+채점한다. 4.1은 커버리지, 4.8은 out-of-sample.
+
 ## 4.2 대안 대비 (Table 1) `[R]`
 
 | | exact | 조용히 틀림 | 규칙 없음 | 적용 불가 |
@@ -257,6 +262,8 @@ BTNH,NHD->BTD    N 이 out 에 없음   →  수축   →  합산해야 함
 
 **두 식의 `N`은 같은 위치, 같은 shape다.** 위치만으로는 구별 불가능하고, 그 구별은 식에만
 있다.
+
+외부 어댑터에 같은 대안들을 적용한 결과는 **§4.8 Table 2**.
 
 ## 4.3 다단계 flow 적분 — 오차가 증폭된다 `[R]`
 
@@ -386,6 +393,119 @@ C derived    0.0022  1.00000       0.9990        0.0042
 ⚠️ **B는 진폭 감소가 아니라 방향 붕괴다.** 노름은 오히려 7% 크고 cos가 0.72다.
 
 ---
+
+## 4.8 외부 구현 대조 — 다른 사람들의 lowering `[R]`
+
+*(논문 §6.3. 4.1은 내가 쓴 식, 4.8은 남이 이미 배포한 식.)*
+
+4.1·4.2의 15개 topology는 **내가 만든 식**이다. 그래서 그 결과는 술어가 유용하다는
+증거는 되지만, 술어가 **이 저장소의 성질인지 einsum-LoRA의 성질인지**는 가르지 못한다.
+가르는 방법은 하나뿐이다 — 남들이 이미 배포한 lowering을 가져와, 손대지 않고 `O`를
+계산하고, 그 판정이 그 코드가 실제로 하는 일과 맞는지 본다.
+
+**술어는 이 식들을 읽기 전에 확정되어 있었다.** 튜닝된 적 없다.
+
+| | 출처 | 연산자 | 1단 | 2단 | `O` | safe? | derived | ordinary |
+|---|---|---|---|---|---|---|---|---|
+| X1 | openpi (본 저장소) | 출력 투영 | `BTNH,NHL->BTL` | `BTL,NLD->BTD` | `{N}` | **NO** | 3.3e-16 | **6.2e-01** |
+| X2 | openpi (본 저장소) | query 투영 | `BTD,NDL->BTNL` | `BTNL,NLH->BTNH` | `∅` | yes | 1.4e-16 | 1.4e-16 |
+| X3 | google-deepmind/gemma | 출력 투영 | `BTNH,NHr->BTr` | `BTr,rD->BTD` | `∅` | yes | 3.2e-16 | 3.2e-16 |
+| X4 | google-deepmind/gemma | dense-general | `BTD,Dr->BTr` | `BTr,rNH->BTNH` | `∅` | yes | 1.7e-16 | 1.7e-16 |
+| X5 | apple/axlearn | 출력 투영 | `btnh,rnh->btr` | `btr,rd->btd` | `∅` | yes | 2.7e-16 | 2.7e-16 |
+| X6 | apple/axlearn | fused qkv | `btd,dsr->sbtr` | `sbtr,srnh->sbtnh` | `∅` | yes | 2.0e-16 | 2.0e-16 |
+
+**3개 프로젝트 6개 lowering, 판정과 측정의 불일치 0.**
+
+출처 (2026-08-16 확인):
+
+| | 파일 · 심볼 |
+|---|---|
+| X1 X2 | `src/openpi/models/lora.py` :: `Einsum._make_lora_eqns` |
+| X3 | `gemma/peft/_einsum_utils.py` :: `get_lora_einsum_str_and_shapes` (+ `_lora.py` :: `LoRAEinsumAdapter`) |
+| X4 | `gemma/peft/_lora.py` :: `LoRADenseGeneralAdapter` |
+| X5 | `axlearn/common/lora.py` :: `LoraMultiheadOutputAdapter` (`LoraDownMultiheadLinear._einsum_expr` + `Linear`) |
+| X6 | `axlearn/common/lora.py` :: `LoraFusedQKVAdapter` (`LoraDownFusedLinear` + `LoraUpFusedLinear`) |
+
+### 같은 연산자, 세 가지 lowering, 두 가지 판정
+
+X1·X3·X5는 **같은 층**이다 — head 축을 수축하는 attention 출력 투영. 그런데 판정이
+갈린다. **fold가 안전한지는 층의 성질이 아니라 어댑터를 어떻게 내렸는지의 성질이다.**
+이게 4.2에서 "위치로는 구별 불가능"이라고 한 것의 외부 확증이다.
+
+- **gemma**는 weight의 label을 역할별로 분할한다 — 수축 / 출력 / 배치. up-projection에는
+  rank와 **출력 label만** 준다 (`_einsum_utils.py`의 `in_dims` / `out_dims` /
+  `untouched_dims`). 구조적으로 `O = ∅`.
+- **axlearn**의 down-projection `btnh,rnh->btr`는 head 축 두 개를 rank로 **흡수**한다.
+  그래서 up-projection이 평범한 행렬 `rd`가 된다. 역시 `O = ∅`.
+- **openpi**는 rank label을 원래 weight 문자열에 **치환**해서 쌍을 만든다. forward로는
+  정확하지만, 6개 중 **유일하게** up-projection에 수축 label이 남는다.
+
+앞의 둘은 조건을 말하지 않는다. 다만 **만족한다.** 우리가 한 일은 그 조건을 적어서
+검사 가능하게 만든 것이다.
+
+### Table 2 — 같은 대안들을, 각 프로젝트가 실제로 저장한 `A`·`B`에 적용
+
+Table 1(4.2)은 openpi가 정의한 연산자에서 각 규칙이 뭘 하는지 물었다. 이건 **남이 저장한
+텐서를 그대로 넘겼을 때** 뭘 하는지 묻는다.
+
+| | 연산자 | naive `W+A@B` | flatten·matmul·reshape | 이름 dispatch | 같은 규칙, 위치 기반 | **equation-derived** |
+|---|---|---|---|---|---|---|
+| X1 | openpi 출력 투영 | **WRONG 6e-01** | **WRONG 6e-01** | exact | exact | **exact** |
+| X2 | openpi query | exact | exact | exact | **WRONG 1e+00** | **exact** |
+| X3 | gemma 출력 투영 | exact | shape | shape | shape | **exact** |
+| X4 | gemma dense-general | shape | shape | n/a | shape | **exact** |
+| X5 | axlearn 출력 투영 | shape | shape | n/a | shape | **exact** |
+| X6 | axlearn fused qkv | shape | shape | n/a | shape | **exact** |
+| | **exact / WRONG / n/a / shape** | 2 / **1** / 0 / 3 | 1 / **1** / 0 / 4 | 2 / 0 / 3 / 1 | 1 / **1** / 0 / 4 | **6 / 0 / 0 / 0** |
+
+**WRONG 열을 먼저 본다 — 배포되는 실패는 그것뿐이다.** 일반 규칙은 X1에서 틀리고,
+head-sum의 위치 기반 일반화는 X2에서 틀린다. 4.2에서 보인 그 쌍이다 — 같은 `N`, 같은 shape,
+반대 처리.
+
+**shape 열이 이 표가 추가하는 것이다.** gemma·axlearn이 실제로 저장한 대로 `A`·`B`를
+넘기면 5개 규칙 중 4개는 **적용 자체가 안 된다.** axlearn은 rank를 앞에 두고 `(r,n,h)`,
+gemma는 뒤에 두고 `(N,H,r)`이며, 어느 쪽도 base weight의 축 순서에 대해 trailing matmul로
+정렬되지 않는다. **위치 기반 규칙은 기준 삼을 위치가 없다.** 크래시는 X1의 실패보다 훨씬
+낫지만 여전히 fold가 아니다 — 누군가 식을 읽고 수축을 써야 하고, 그게 마지막 열이다.
+
+**이름 dispatch가 가장 날카롭다.** X3의 base 식은 openpi의 것과 **문자 단위로 동일**하다
+(`BTNH,NHD->BTD`). 이름으로 분기하는 규칙은 head-sum 분기를 발동시킨다 — 정답이 평범한
+matmul인 어댑터에 대해. 여기서는 gemma의 `B`가 2차원이라 마침 크래시로 끝나지만, 그건
+운이다. **이름은 lowering을 담지 않는다. 식 쌍이 담는다.**
+
+### 형태가 아예 없어서 채점 못 한 것들
+
+연산자는 만나지만 2단 einsum을 만들지 않으므로 위 표에 넣을 수 없다. **빠진 이유 자체가
+결과다** — 이 class는 해결된 게 아니라 회피되어 있다.
+
+| 프로젝트 | 위치 | 왜 |
+|---|---|---|
+| keras-team/keras | `keras/src/layers/core/einsum_dense.py` :: `EinsumDense.enable_lora` | 어댑터를 **weight 공간**에 정의 (`kernel_shape[:-1]+(rank,)` × `(rank,)+kernel_shape[-1:]`, `ops.matmul`로 병합). fold가 어긋날 runtime 쌍이 존재하지 않고, 어댑터를 만들 때 **식을 아예 참조하지 않는다.** |
+| davisyoshida/lorax | `lorax/transform.py` :: `_check_dot_dimension_numbers` | **거부한다.** 수축 축이 2개 이상이거나 batch 축이 있으면 `Lorax only supports matmul` 경고를 내고 `w + b @ a` materialize로 폴백. `O ≠ ∅`가 될 수 있는 연산자를 fold하지 않는다. |
+| huggingface/peft | `src/peft/tuners/lora/layer.py` :: `Linear.get_delta_weight` | `nn.Linear`/`Conv`/`Embedding`만 감싼다. 수축 축이 하나뿐이라 붙일 수 있는 모든 연산자에서 `O = ∅`. |
+| google-deepmind/gemma | `gemma/peft/_tree_utils.py` :: `fuse_params` | **`raise NotImplementedError()`.** JAX einsum-LoRA의 레퍼런스 라이브러리에 weight fold가 아예 없다. |
+
+마지막 줄이 이 작업의 위치를 가장 정확히 말한다. **가장 가까운 친척(같은 모델 계열, 같은
+연산자를 docstring 예시로 쓰는 라이브러리)에서 fold 진입점이 미구현으로 남아 있다.** 참조할
+정답이 없으니, fold가 필요한 사람은 각자 matmul 유추로 쓰게 된다. 우리가 그랬다.
+
+### lowering이 얼마나 퍼졌는지 (증거 아님, 노출량)
+
+`_make_lora_eqns` GitHub code search (2026-08-16): **125 files / 142 distinct
+repositories.** 확인한 것은 전부 openpi vendoring이고 독립 구현이 아니다. 따라서 이건
+**노출량**이지 증거가 아니다 — X1의 lowering을 물려받은 체크아웃 수를 말할 뿐,
+독립적으로 같은 결론에 도달한 사람 수를 말하지 않는다. 두 번째로 오독되지 않도록 여기에만
+적는다.
+
+### 이 표가 말하는 것과 말하지 않는 것
+
+- **말한다**: 술어가 "회피한 설계"와 "회피하지 못한 설계"를 가르는 바로 그 조건이고,
+  그 조건은 이 식들을 읽기 전에 적혔다. `O = ∅`인 5개에서 일반 규칙은 정확하다 — 술어가
+  없는 문제를 만들어내지 않는다.
+- **말하지 않는다**: 결함이 널리 퍼져 있다는 것. 오히려 반대다. 공개 구현 중 이 형태로
+  내린 것은 openpi뿐이다.
+
+재현: `uv run python examples/lora_fold_external_test.py`
 
 # 5. 변환과 별개인 두 문제
 
@@ -543,11 +663,12 @@ pytest가 dev 의존성으로 있어 안 터지고, 젯슨 venv에선 터진다)
 
 | | | 근거 |
 |---|---|---|
-| ① 결함 인과성 | 🟢 | bundle-only paired n=50 + 실기 봉투/파지점 |
+| ① 결함 인과성 | 🟢 | bundle-only paired + 실기 봉투/파지점 (10·10·30 rollout) |
 | ② 수학적 원인 | 🟢 | Proposition 1 + Corollary 1 |
 | ③ 일반 해법 | 🟢 | 변환기에 연산자 이름 0개 |
 | ④ 정확성 보장 | 🟢 | 2,160 + 2,700 케이스 + A3 negative test |
-| ⑤ 일반성 | 🟢 | 15 topology, 4 orphan set, 9개가 openpi 밖 |
+| ⑤ 일반성 (내부) | 🟢 | 15 topology, 4 orphan set, 9개가 openpi 밖 |
+| ⑤ 일반성 (외부) | 🟢 | **3개 외부 프로젝트 6 lowering, 불일치 0** (§4.8) |
 | ⑥-A 실기 (기존 ckpt) | 🟢 | 봉투 1.2%→100%, 파지점 547.6→3.6 mm |
 | ⑥-B 독립 재현 | 🔴 | 새 카메라 배치 · 새 수집 대기 |
 | ⑦ 대안 대비 | 🟢 | Table 1 |
@@ -555,6 +676,10 @@ pytest가 dev 의존성으로 있어 안 터지고, 젯슨 venv에선 터진다)
 | ⑧-B 비용 (Jetson) | 🟢 | −0.18%, sd 안 |
 
 **남은 것은 ⑥-B 하나다.**
+
+⑤는 2026-08-16에 **외부 증거로 갱신됐다.** 이전에는 내가 쓴 합성 식만 있었고,
+그건 술어가 유용하다는 증거이지 einsum-LoRA의 성질이라는 증거가 아니었다. §4.8은
+손대지 않은 외부 lowering 6개에서 판정과 측정이 전부 일치함을 보인다.
 
 ## ⑥-B 설계 — 반드시 지킬 것
 
@@ -633,6 +758,7 @@ examples/lora_fold_property_test.py    2,160 configurations
 examples/lora_fold_topology_test.py    15 topologies / 2,700 cases (FAMILY 원본)
 examples/lora_fold_proposition_test.py 증명–코드 일치 (FAMILY import)
 examples/lora_fold_baselines_test.py   Table 1
+examples/lora_fold_external_test.py     외부 3개 프로젝트 6 lowering (§4.8)
 ```
 
 ## 번들
@@ -691,9 +817,10 @@ matrix-style folding이 학습된 operator semantics를 보존하지 않을 수 
 보장되지 않으면 번들 생성을 중단하는 fail-closed verification, 그리고 배포측이 값으로
 확인하는 manifest provenance.
 
-**C4 Evaluation.** synthetic operator family(15 topology / 2,700 cases) → 실제 VLA action
+**C4 Evaluation.** synthetic operator family(15 topology / 2,700 cases) → **외부 3개
+프로젝트가 이미 배포한 6 lowering(불일치 0, out-of-sample)** → 실제 VLA action
 expert(2,160 configurations) → multi-step flow integration(E6/E7 두 embodiment) → paired
-deployment behavior(n=50, bootstrap CI) → 실제 로봇(관절 봉투 1.2%→100%, 파지점
+deployment behavior(bundle-only, bootstrap CI) → 실제 로봇(관절 봉투 1.2%→100%, 파지점
 547.6→3.6 mm). 두 하드웨어에서 **추가 inference overhead 없이**(RTX +0.45%, Jetson −0.18%,
 둘 다 sd 안) reference semantics를 복원한다.
 
@@ -711,3 +838,8 @@ deployment behavior(n=50, bootstrap CI) → 실제 로봇(관절 봉투 1.2%→1
 4. **LoRA를 쓰지 않는 경로의 JAX/PyTorch 차이는 열려 있다.** 이 작업은 LoRA로 적응된
    정책을 배포하는 한 경로를 닫은 것이다.
 5. **⑥-B 독립 재현 미완.** 현재 실기 증거는 단일 discovery checkpoint에서 나왔다.
+6. **외부 대조는 6개 lowering이다.** §4.8은 술어가 외부 설계를 정확히 분류한다는 것을
+   보이지만, 공개 einsum-LoRA 구현 자체가 적다. 표를 채우려고 무관한 항목을 넣지 않았다.
+7. **결함이 널리 퍼져 있다고 주장하지 않는다.** 오히려 반대다 — 조사한 공개 구현 중
+   `O ≠ ∅`가 되는 형태로 내린 것은 openpi뿐이다. 142개 저장소 수치는 vendoring 노출량이지
+   독립 발생 수가 아니다.
