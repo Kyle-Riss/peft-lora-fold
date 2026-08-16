@@ -1,6 +1,6 @@
 # JAX→PyTorch VLA 배포 충실도 — 통합 기록
 
-2026-08-13 ~ 08-15
+2026-08-13 ~ 08-16
 
 측정 환경 두 대를 분리해서 적는다.
 
@@ -18,11 +18,15 @@ Jetson AGX Orin + xArm6                     실제 배포 · 로봇 거동
 
 ## 0. 한 문장
 
-> 텐서 구조 einsum LoRA를 프레임워크 간 배포할 때 통상적인 행렬식 folding이 학습된
-> operator semantics를 보존하지 못할 수 있고, 이 실패는 키·shape·dtype이 전부 동일해
-> **조용하다.** 이를 einsum index 구조에서 유도되는 정확한 folding 조건으로 정식화하고,
-> 위반 시 번들 생성을 중단하는 fail-closed 게이트를 제시하며, 이 계약 위반이 연산자
-> 오차에서 **실제 로봇 거동**까지 전파되는 과정을 정량화한다.
+> 공개 einsum-LoRA 구현들은 **아무도 적어두지 않은 불변식**에 기대고 있다 —
+> up-projection에 수축 label이 남지 않는다는 것. 성립하면 통상적인 행렬식 folding이
+> 맞고, 깨지면 학습된 operator semantics를 보존하지 못하며, 그 실패는 키·shape·dtype이
+> 전부 동일해 **조용하다.** 이 불변식을 einsum index 구조에서 판정 가능한 조건으로
+> 정식화하고, 위반 시 번들 생성을 중단하는 fail-closed 게이트를 제시하며, 계약 위반이
+> 연산자 오차에서 **실제 로봇 거동**까지 전파되는 과정을 정량화한다.
+>
+> 조사한 공개 JAX einsum-LoRA 구현 중 weight fold를 **참조 구현으로 제공하는 것은 없다**
+> (§4.8). 시도하지 않은 쪽은 회피했고, 시도한 유일한 구현은 무너졌다.
 
 ---
 
@@ -864,7 +868,7 @@ PyTorch·TensorFlow의 ONNX 변환 이슈 N=200 분석. 원문 수치:
 우리 기여는 그걸 **식에서 유도하고, 일반화하고, 게이트로 강제하고, 물리 거동까지 추적한**
 것이다. 이 구분을 흐리면 D1 전체의 신뢰가 무너진다.
 
-# 8. 게이트 현황 (2026-08-15)
+# 8. 게이트 현황 (2026-08-16)
 
 | | | 근거 |
 |---|---|---|
@@ -925,21 +929,6 @@ checkpoint 두 갈래 변환으로 이미 닫혔다.
 **지금은 새 novelty를 만드는 단계가 아니라 남은 증거를 닫는 단계다.**
 
 ---
-
-# 12. 남은 작업 (2026-08-16)
-
-| 항목 | 상태 | 다음 행동 |
-|---|---|---|
-| #1 외부 방정식 앵커링 | ✅ | §4.8, `lora_fold_external_test.py` |
-| #2 §6 매핑 / #3 baseline 외부 행 / #4 사전성 / #7 Intro 순서 | ✅ | C4 머리말, §4.8 Table 2, 4.1 각주, §11 |
-| **D1 related work** | 🟡 **초안 완료** | `○` 표시 항목 원문 확인. **D1.1의 부정 주장이 최우선** |
-| bundle hash 재분류 | 🔲 | **통계보다 먼저.** `e7_bundle_v1_fixed`(vs ordinary 0.0184)가 어느 rollout에 쓰였는지 확정, 아니면 배제 |
-| derived 4.9% vs runtime 0.0% | 🔲 | envelope-out 차이가 소수 outlier 프레임인지 분포 전체인지 확인 |
-| Jetson trial-level | 🔲 | 10·10·30 per-run 값 대기 |
-| ⑥-B 독립 재현 | 🔲 | 새 카메라 배치 + 수집 대기 |
-
-**라벨 충돌 미해결**: 내 A/B/C(runtime/naive/derived) vs 젯슨의 B=runtime. 논문 쓰기 전에
-하나로 통일할 것.
 
 # 9. 파일·커밋 색인
 
@@ -1103,3 +1092,18 @@ deployment behavior(bundle-only, bootstrap CI) → 실제 로봇(관절 봉투 1
 7. **결함이 널리 퍼져 있다고 주장하지 않는다.** 오히려 반대다 — 조사한 공개 구현 중
    `O ≠ ∅`가 되는 형태로 내린 것은 openpi뿐이다. 142개 저장소 수치는 vendoring 노출량이지
    독립 발생 수가 아니다.
+
+# 12. 남은 작업 (2026-08-16)
+
+| 항목 | 상태 | 다음 행동 |
+|---|---|---|
+| #1 외부 방정식 앵커링 | ✅ | §4.8, `lora_fold_external_test.py` |
+| #2 §6 매핑 / #3 baseline 외부 행 / #4 사전성 / #7 Intro 순서 | ✅ | C4 머리말, §4.8 Table 2, 4.1 각주, §11 |
+| **D1 related work** | 🟡 **초안 완료** | `○` 표시 항목 원문 확인. **D1.1의 부정 주장이 최우선** |
+| bundle hash 재분류 | 🔲 | **통계보다 먼저.** `e7_bundle_v1_fixed`(vs ordinary 0.0184)가 어느 rollout에 쓰였는지 확정, 아니면 배제 |
+| derived 4.9% vs runtime 0.0% | 🔲 | envelope-out 차이가 소수 outlier 프레임인지 분포 전체인지 확인 |
+| Jetson trial-level | 🔲 | 10·10·30 per-run 값 대기 |
+| ⑥-B 독립 재현 | 🔲 | 새 카메라 배치 + 수집 대기 |
+
+**라벨 충돌 미해결**: 내 A/B/C(runtime/naive/derived) vs 젯슨의 B=runtime. 논문 쓰기 전에
+하나로 통일할 것.
