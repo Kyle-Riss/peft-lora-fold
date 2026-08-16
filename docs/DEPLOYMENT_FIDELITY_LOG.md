@@ -210,6 +210,16 @@ A3를 위반하면 `eqn_a`가 rank를 즉시 합산해 **접을 병목 자체가
 
 # C4 — 평가: 합성 연산자에서 실제 로봇까지
 
+**논문 §6 대응** — 문서 절 번호는 시간순이라 논문 순서와 다르다. 매핑을 여기 고정한다.
+
+| 논문 | 제목 | 이 문서 | 무엇을 주장하나 |
+|---|---|---|---|
+| §6.1 | OpenPI operator robustness | 4.1 앞부분 (property, 2,160) | 실제 어댑터 6종에서 rank·heads·dim·alpha·dtype에 무관하게 정확 |
+| §6.2 | Structural coverage | 4.1 뒷부분 (topology 15 / 2,700) + proposition_test | **일반성 주장이 아니라 증명–구현 일치 주장이다.** 식은 내가 썼으므로 사전등록이 아니다 |
+| §6.3 | External operator coverage | **4.8** (6 lowering / 3 프로젝트 + Table 2) | out-of-sample. 술어는 이 식들을 읽기 전에 확정됨 |
+| §6.4 | Baseline comparison | 4.2 (Table 1) + 4.8 (Table 2) | 커버리지 차이이지 정확도 차이가 아님 |
+
+
 ## 4.1 합성 연산자 family `[R]`
 
 | 테스트 | 규모 | 최대 상대오차 | 실패 |
@@ -808,6 +818,24 @@ checkpoints/pi05_e7_grounded_lora/e7_grounded_v1/
 **C1 Problem.** Tensor-structured einsum LoRA의 cross-framework 배포에서 통상적인
 matrix-style folding이 학습된 operator semantics를 보존하지 않을 수 있다. 실패는 조용하다 —
 키·shape·dtype이 동일해 strict 로딩이 통과하고, 증상은 "학습 부족"과 구분되지 않는다.
+
+> **Introduction 순서 (반드시)** — 문제 class에서 시작한다. 사건에서 시작하지 않는다.
+>
+> 1. **class**: LoRA를 einsum 연산자에 붙이면 어댑터는 2단 수축으로 내려간다. 이 lowering은
+>    프로젝트마다 다르고 (§4.8: 3개 프로젝트가 서로 다르게 내린다), weight 하나로 접는
+>    연산은 lowering에 의존한다. 행렬 유추(`W + A@B`)는 lowering이 아니라 층을 보고 있다.
+> 2. **gap**: 공개 einsum-LoRA 라이브러리 중 이 fold의 정답을 제공하는 것이 없다 —
+>    gemma의 `fuse_params()`는 `NotImplementedError`, lorax는 거부, keras·peft는 class를
+>    회피. 그래서 fold가 필요한 사람은 각자 유추로 쓴다.
+> 3. **why it is hard to catch**: 키·shape·dtype이 전부 일치하므로 로딩·정적검사·타입
+>    검사 어디도 걸리지 않는다. 관측 가능한 지점은 값뿐이다.
+> 4. **evidence, 여기서 처음 사건이 등장한다**: 그 유추를 우리 배포 경로가 10주간 실행했고,
+>    한 연산자에서 fold가 norm의 28.2%만 보존했으며, flow 10-step 적분에서 1.602로
+>    누적됐고, 실기에서 관절 봉투 1.2% 안·파지점 547.6 mm로 나타났다.
+> 5. **contribution**: 조건(Proposition 1) → 이름 없는 lowering → fail-closed 게이트 →
+>    외부 lowering으로 검증.
+>
+> 사건은 **동기가 아니라 증거의 위치**다. 1–3이 없으면 이 논문은 버그 리포트가 된다.
 
 **C2 Theory.** einsum index 구조에 기반해 adapter update의 exact foldability 조건(A3)과
 올바른 weight lowering을 정식화한다 (Proposition 1). `O = ∅`인 경우가 통상 규칙으로
