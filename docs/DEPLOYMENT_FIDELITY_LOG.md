@@ -211,6 +211,24 @@ A3를 위반하면 `eqn_a`가 rank를 즉시 합산해 **접을 병목 자체가
 
 **①만으로는 번들이 안 나온다.**
 
+**게이트 실효성 — 결함 변종별** `[R]` (2026-08-16 갱신)
+
+| 결함 변종 | 어디서 잡히나 | 우회에 필요한 것 |
+|---|---|---|
+| `fold_delta` → `np.matmul` (ordinary fold) | `assert_merge_parity` (rel 0.9108) | 게이트 우회 1줄 |
+| 어댑터가 통째로 빠진 체크포인트 | `assert_merge_parity` (어댑터 부재 거부) | 게이트 우회 |
+| 병합 후 weight 손상·절단 | 배포 전 `weights_sha256` 불일치 | 해시 재계산 |
+| **runtime 번들을 `merged`로 오표기** | **`inspect_weights`** — `o_lora` 텐서 존재 vs `attn_vec_merge` 선언 모순 시 거부 | 텐서를 실제로 지워야 함 |
+| **fold 규칙 미상 (스탬프 이전 번들)** | **`inspect_weights` fail-closed** — 판별 불가면 export 거부 | `--assert-merge` 명시 (manifest에 "asserted, not derived"로 기록됨) |
+
+**마지막 두 행은 실제로 겪은 변종이다** — §4.9. 우리 자신의 번들 `e7_bundle_v1_fixed`가
+병합되지 않았는데 `bundle_format: pytorch_lora_merged`를 달고 나갔고, 이전 manifest 검사는
+그걸 **결함 번들과 구별하지 못했다.**
+
+**주장이 증거를 이기지 못한다.** `_fixed`에 `--assert-merge head_summed`를 줘도
+`inspect_weights`는 `o_lora` 텐서를 보고 `runtime`으로 판정한다. escape hatch는 증거가
+**없을 때만** 열린다.
+
 ## 3.3 배포측 provenance
 
 올바른 병합은 **산출물의 형태를 바꾸지 않으므로** manifest에
@@ -232,6 +250,40 @@ A3를 위반하면 `eqn_a`가 rank를 즉시 합산해 **접을 병목 자체가
 **결함 번들과 runtime 번들을 서로 구별하지는 못한다.** 상세·조치는 **§4.9**.
 
 ## 3.4 게이트의 한계 (scope로 명시할 것)
+
+### 허용오차가 정책 수준에서 무엇을 보장하나 `[R]`
+
+게이트는 연산자 하나에서 `1e-5`로 통과시키고 최대 `1.5e-06`을 기록한다. 그런데 corrected
+번들과 runtime 번들의 **정책 출력** 차이는 `0.0025`다 (§4.9). **400배 차이가 나므로
+"게이트를 통과해도 정책 오차는 보장 안 되는 것 아니냐"는 질문이 정당하다.** 이야기 대신
+분해해서 측정했다 — 18 블록 전부:
+
+| 성분 | 크기 | 무엇의 성질인가 |
+|---|---|---|
+| fold 자체 (float32) | **7.04e-07** | 병합 규칙. 게이트가 재는 것 |
+| **`W + dW`의 bf16 저장** | **1.66e-03** | **체크포인트 dtype** |
+| base weight 단독 bf16 재양자화 | **0.00e+00** | — |
+
+**base 단독이 정확히 0인 게 핵심이다.** base는 이미 bf16으로 저장돼 있어 재양자화가
+무연산이다. 표현 불가능해지는 것은 **합** `W + dW`다. runtime 번들은 `W`, `A`, `B`를
+따로 두고 추론 시점에 더 높은 정밀도로 수축하지만, 병합 번들은 **더한 결과를 양자화**한다.
+
+```
+bf16 저장 오차 / fold 오차 = 2360배
+bf16 저장 오차 1.66e-03  ~  정책 수준 차이 0.0025      같은 자릿수
+```
+
+**게이트는 fold를 bound한다. 저장·깊이·적분은 bound하지 않으며, 한 적도 없다.** 그것들은
+체크포인트 dtype과 모델의 성질이고, **올바른 어떤 fold에 대해서도 동일하다.** 결함 번들의
+차이는 chunk당 4.5767°이고 이건 fold 오차다 — 그 둘을 섞으면 안 된다.
+
+부수적으로 이건 §4.9에서 `o_proj` 재구성 잔차가 두 번들·세 레이어에서 **1.66e-03으로
+동일**했던 것과 정확히 같은 수다. 서로 독립적으로 같은 값에 도달했다.
+
+⚠️ **따라서 병합은 정확성과 무관한 비용을 하나 갖는다.** runtime 번들이 어떤 병합
+번들보다도 약간 더 충실하다 (1.66e-03만큼). 이건 §4.7의 지연 비용과 별개의 축이고,
+논문에서 "정확성이 공짜다"라고 쓸 때 **지연에 대해서만** 참이라고 한정해야 한다.
+
 
 게이트는 **식이 서술하는 2단 수축**에 대해 fold를 검증한다. 런타임이 그게 아니면
 (예: 두 단계 사이 비선형) 등가 weight가 존재하지 않고, 모든 folding 규칙이 뭔가를 반환하며,
@@ -672,8 +724,8 @@ runtime 번들을 기준으로 (JAX와 동일하게 어댑터를 평가하는 �
 | `v1` (ordinary) | **0.7398** | **0.83069** | **2.2718** | **4.5767** |
 | `_merged` (derived) | **0.0025** | **1.00000** | **0.0141** | **0.0070** |
 
-**`_merged` ≡ `_fixed`다.** chunk당 0.0070°는 bf16 잔차이며, `v1`의 4.5767°보다 **654배**
-작다. 따라서:
+**`_merged` ≡ `_fixed`다.** chunk당 0.0070°는 bf16 잔차이며(§3.4에서 성분 분해),
+`v1`의 4.5767°보다 **654배** 작다. 따라서:
 
 > **`_fixed`로 돌린 rollout은 오염이 아니다.** 의미적으로 corrected 군에 속한다. 다만
 > **산출물이 다르므로 paired 비교에서는 별도 라벨**이어야 한다 (§4.5 pairing 규칙).
@@ -728,6 +780,92 @@ manifest.weights_sha256 = <model.safetensors 해시>                    ← 이�
 
 **시간 순서상 위험 구간이 있다.** `_fixed`(08-12 22:07)가 `_merged`(08-13 13:17)보다
 **15시간 먼저** 만들어졌다. 그 사이에 돈 rollout이 있으면 `_fixed`다.
+
+## 4.10 선언적 provenance는 검증되지 않은 provenance다 `[R]`
+
+*(§4.9의 각주가 아니다. **논문의 명제가 한 층 위에서 그대로 재현된 사례**다.)*
+
+### 같은 실패가 메타데이터 층에서 반복됐다
+
+| | 원래 결함 (연산자 층) | manifest 결함 (메타데이터 층) |
+|---|---|---|
+| 형식 검사 | 키·shape·dtype 전부 통과 | manifest 존재, 필드 유효, 파싱 통과 |
+| 로드 | strict 통과 | 통과 |
+| 틀린 곳 | 연산자 **semantics** | 필드의 **값** |
+| 탐지 | 표준 검사로 불가 | 표준 검사로 불가 |
+| 발견 경로 | 값을 재서 | 값을 재서 |
+
+`e7_bundle_v1_fixed`는 병합되지 않았는데 `"bundle_format": "pytorch_lora_merged"`를 달고
+나갔다. **메타데이터 층에서 발생한 silent semantic mismatch다.** 우리가 §3.2에 "규칙을
+아는 것과 강제되는 것은 다르다"고 써 놓고, 바로 그 다음 층에서 같은 실수를 했다.
+
+**다음 단계의 교훈이 여기서 나온다:**
+
+> **계약을 기록하는 것과 검증 가능하게 기록하는 것은 다르다.**
+
+### 일반 원리
+
+> **선언적 provenance는 검증되지 않은 provenance다. 주장을 산출물의 *내용*에 묶어야 한다.**
+
+manifest는 weight 옆에 나란히 놓인 별개의 파일이므로 **그것이 서술하는 대상과 분리될 수
+있다.** 분리되면 아무도 모른다. 고치는 방향은 두 가지고, 둘 다 필요하다:
+
+1. **주장을 유도한다 (declare → derive).** 병합 상태를 선언하지 말고 **weight에서 읽는다.**
+2. **주장을 내용에 묶는다 (content-addressed binding).** `weights_sha256`로 manifest의
+   모든 주장이 그 바이트에 대한 것임을 고정한다.
+
+`attn_vec_merge` 3-상태화는 **1의 한 사례**이고, content-addressed binding이 **일반
+원리**다. 사례는 이 연산자에만 적용되지만 원리는 배포 계약 전체에 적용된다.
+
+### 구현 `[R]` (2026-08-16)
+
+**변환기** — 한 일을 사이드카가 아니라 **weight 안에** 찍는다:
+
+```python
+# examples/convert_jax_to_pytorch_lora_merged.py
+weight_metadata = {"attn_vec_merge": "runtime" if attn_vec_runtime else "head_summed", ...}
+safetensors.torch.save_model(pi0_model, ..., metadata=weight_metadata)
+```
+
+**export_bundle** — `inspect_weights()`가 **선언 대신 유도**한다:
+
+```
+o_lora 텐서 존재                      → runtime      (pytorch_lora_runtime)
+없음 + metadata attn_vec_merge 스탬프 → head_summed  (pytorch_lora_merged)
+없음 + 스탬프 없음                    → 🔴 export 거부 (판별 불가)
+o_lora 존재 + 스탬프가 head_summed    → 🔴 export 거부 (자기모순)
+```
+
+`weights_sha256`·`weights_bytes`·`tensor_count`를 manifest에 싣고, **복사 후 다시 계산해
+대조**한다 (잘린 복사본은 stale 해시가 정확히 숨기는 경우다).
+
+**escape hatch는 정직하게.** 스탬프 이전 번들을 위해 `--assert-merge <state>`를 두되,
+manifest에 `attn_vec_merge_provenance: "asserted by --assert-merge, not derived"`로
+기록한다. **주장이 증거를 이기지 못한다** — `_fixed`에 `--assert-merge head_summed`를 줘도
+`o_lora` 텐서가 보이면 `runtime`으로 판정된다.
+
+**실제 세 번들에 대한 동작 `[R]`:**
+
+| 번들 | `--assert-merge` | 판정 | provenance |
+|---|---|---|---|
+| `e7_bundle_v1` (결함) | — | 🔴 **거부** | — |
+| `e7_bundle_v1_fixed` | — | `pytorch_lora_runtime / runtime` | derived from weights |
+| `e7_bundle_v1_merged` | — | 🔴 **거부** (스탬프 이전) | — |
+| `e7_bundle_v1_merged` | `head_summed` | `pytorch_lora_merged / head_summed` | **asserted, not derived** |
+| `e7_bundle_v1_fixed` | `head_summed` | `pytorch_lora_runtime / runtime` | **derived** — 주장 무시됨 |
+
+`_merged`가 거부되는 것이 **정상 동작이다.** 스탬프 이전에 만들어져 바이트만으로는 증명할
+수 없다. §4.9의 재구성이 그것이 `base + derived`임을 보였으므로 `--assert-merge`로
+grandfather하되, **manifest가 그 사실을 기록한다.**
+
+⚠️ **기존 번들을 in-place로 재스탬프하지 않았다.** 해시가 바뀌면 젯슨에 요청한
+run→해시 매핑이 깨진다.
+
+### 논문에서의 취급
+
+**숨기지 않는다.** 자기 시스템에서 **스스로 잡아낸 사례**로 제시한다 — 숨기면 안 걸릴
+확률이 높지만 걸리면 치명적이고, 드러내면 명제의 일반성에 대한 증거가 된다. §3.2 게이트
+실효성 표에 이 변종 두 행이 이미 들어가 있다.
 
 # 5. 변환과 별개인 두 문제
 
@@ -1298,7 +1436,7 @@ deployment behavior(bundle-only, bootstrap CI) → 실제 로봇(관절 봉투 1
 | **D1 related work** | 🟡 **초안 완료** | `○` 표시 항목 원문 확인. **D1.1의 부정 주장이 최우선** |
 | bundle hash 재분류 | 🟢 **학습서버 몫 완료** | §4.9. 번들 3종 확정 + sha256 + 정책 출력 등가성. **남은 것은 젯슨의 run→해시 매핑뿐** |
 | 변환기 manifest 3-상태화 | 🔲 | `attn_vec_merge ∈ {head_summed, runtime, ordinary}`, `bundle_format`에 runtime 구분, `weights_sha256` 추가 (§4.9) |
-| derived 4.9% vs runtime 0.0% | 🟡 **fold 원인 배제됨** | §4.9: derived와 runtime의 정책 출력 차이는 chunk당 **0.0070°** (결함 대비 4.5767°의 1/654). 이 크기로 envelope-out 4.9%p를 만들 수 없다 → **run 간 변동이지 fold 차이가 아니다.** 젯슨 trial-level 값으로 확인 |
+| derived 4.9% vs runtime 0.0% | 🟡 **fold 원인 배제(추론)** | §4.9: 정책 출력 차이 chunk당 **0.0070°**(결함 4.5767°의 1/654, 성분은 bf16 저장 §3.4). 이 크기로 4.9%p를 만들 수 없다. ⚠️ **이건 크기 논증이지 측정이 아니다.** derived 30회의 **envelope-out 산포**를 받아 4.9%p를 덮는지 보면 데이터로 닫힌다 — 젯슨 질의에 포함됨 |
 | Jetson trial-level | 🔲 | 10·10·30 per-run 값 대기 |
 | ⑥-B 독립 재현 | 🔲 | 새 카메라 배치 + 수집 대기 |
 

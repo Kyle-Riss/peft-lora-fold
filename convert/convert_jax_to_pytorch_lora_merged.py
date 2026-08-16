@@ -469,7 +469,18 @@ def convert_pi0_checkpoint_with_lora_merge(
         raise ValueError(f"Invalid precision: {precision}")
 
     os.makedirs(output_path, exist_ok=True)
-    safetensors.torch.save_model(pi0_model, os.path.join(output_path, "model.safetensors"))
+    # Stamp what was actually done into the file, not into a sidecar. A manifest that
+    # asserts "merged" travels next to the weights and can disagree with them -- that is
+    # how a runtime bundle shipped claiming `bundle_format: pytorch_lora_merged`. The
+    # claim belongs where it cannot be separated from the thing it describes.
+    weight_metadata = {
+        "attn_vec_merge": "runtime" if attn_vec_runtime else "head_summed",
+        "lora_fold_rule": ("adapter kept in the graph" if attn_vec_runtime else
+                           "equation-derived: dW = einsum(a_rhs, b_rhs minus O -> rhs; A, sum_O B)"),
+        "converter": "examples/convert_jax_to_pytorch_lora_merged.py",
+    }
+    safetensors.torch.save_model(
+        pi0_model, os.path.join(output_path, "model.safetensors"), metadata=weight_metadata)
 
     # Assets live inside the step folder for our checkpoints (e.g. <step>/assets/<asset_id>/...).
     assets_source = pathlib.Path(checkpoint_dir) / "assets"

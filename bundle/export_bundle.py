@@ -30,8 +30,10 @@ There is no ``params/`` and no ``tokenizer_config/`` in this format.
 from __future__ import annotations
 
 import dataclasses
+import hashlib
 import json
 import shutil
+import struct
 from pathlib import Path
 
 import tyro
@@ -56,6 +58,59 @@ class Args:
     force: bool = False
     no_params: bool = False
     """Skip the weights (~5 GB) — for verifying the contract wiring alone."""
+    assert_merge: str | None = None
+    """Escape hatch for bundles converted before the merge state was stamped into the
+    weights. Pass the state you have independently verified (e.g. `head_summed`) and the
+    manifest will record that it was asserted rather than derived. Do not use it to
+    declare something you have not measured — that is the failure this field exists to
+    prevent."""
+
+
+def inspect_weights(path: Path, asserted: str | None = None) -> dict:
+    """Read the merge state off the weights themselves.
+
+    The manifest used to assert this. It was wrong once and nothing caught it: a bundle
+    that kept the output-projection adapter in the graph shipped with
+    `bundle_format: pytorch_lora_merged` and no `attn_vec_merge` key, which made it
+    byte-identical, as a manifest, to the defective bundle that folded with the ordinary
+    rule. Two artefacts that behave differently cannot be told apart by the file that
+    describes them. So derive it instead, and bind it to a hash of the bytes.
+    """
+    with path.open("rb") as fh:
+        header_len = struct.unpack("<Q", fh.read(8))[0]
+        header = json.loads(fh.read(header_len))
+    declared = (header.get("__metadata__") or {}).get("attn_vec_merge")
+    keys = [k for k in header if k != "__metadata__"]
+    n_adapter = sum("o_lora" in k for k in keys)
+
+    if n_adapter and declared == "head_summed":
+        _fail(f"{path}: {n_adapter} o_lora tensors present but metadata says "
+              f"'head_summed'. The weights and their own stamp disagree — reconvert.")
+    if n_adapter:
+        state, fmt = "runtime", "pytorch_lora_runtime"
+    elif declared == "head_summed":
+        state, fmt = "head_summed", "pytorch_lora_merged"
+    elif asserted:
+        state, fmt = asserted, "pytorch_lora_merged"
+    else:
+        _fail(
+            f"{path}: cannot determine how the output-projection adapter was folded. "
+            f"No o_lora tensors (so not a runtime bundle) and no attn_vec_merge stamp in "
+            f"the safetensors metadata (so it predates the stamp, or was folded with the "
+            f"ordinary rule). Both look identical from here and only one is correct. "
+            f"Reconvert with examples/convert_jax_to_pytorch_lora_merged.py, or pass "
+            f"--assert-merge <state> if you have verified it another way."
+        )
+
+    h = hashlib.sha256()
+    with path.open("rb") as fh:
+        for chunk in iter(lambda: fh.read(1 << 22), b""):
+            h.update(chunk)
+    return {"attn_vec_merge": state, "bundle_format": fmt, "weights_sha256": h.hexdigest(),
+            "attn_vec_merge_provenance": ("asserted by --assert-merge, not derived"
+                                          if asserted and not n_adapter else "derived from weights"),
+            "tensor_count": len(keys), "o_lora_tensors": n_adapter,
+            "weights_bytes": path.stat().st_size}
 
 
 def _fail(msg: str) -> None:
@@ -190,17 +245,31 @@ def main(args: Args) -> None:
         action_dim=int(model.action_dim),
         action_horizon=int(model.action_horizon),
     )
+    # Read these off the weights rather than asserting them. `bundle_format` says which
+    # shape loads on the robot; `attn_vec_merge` says which rule folded the action
+    # expert's output-projection adapter -- the ordinary W + A@B is wrong for it, since
+    # that operator's LoRA contracts the head axis twice, so folding per-head drops the
+    # cross terms and keeps 27% of what the adapter contributes. Correct is to sum B over
+    # heads first: dW = A @ (sum_n B). Bundles built either way have identical keys, so
+    # strict loading cannot tell them apart, and neither can a manifest that merely
+    # claims one. inspect_weights refuses to export anything it cannot identify.
+    # --no-params ships no weights, so there is nothing to read the merge state off.
+    # Say "unknown" rather than inherit the last known good answer.
+    weights = ({"bundle_format": "metadata-only", "attn_vec_merge": "unknown",
+                "weights_sha256": None, "weights_bytes": None, "tensor_count": None,
+                "attn_vec_merge_provenance": "no weights in this bundle"}
+               if args.no_params else
+               inspect_weights(torch_dir / "model.safetensors", args.assert_merge))
     manifest |= {
-        # Written down because the JAX checkpoint and the deployable bundle are
-        # different shapes, and only one of them loads on the robot.
-        "bundle_format": "pytorch_lora_merged",
-        # Which rule folded the action expert's output-projection adapter. The ordinary
-        # W + A@B is wrong for it -- that operator's LoRA sums over the head axis twice,
-        # so folding per-head drops the cross terms and keeps 27% of what it contributes.
-        # Correct is to sum B over heads first: dW = A @ (sum_n B). Bundles built either
-        # way have identical keys, so strict loading cannot tell them apart; the robot's
-        # start-up gate checks this string instead. A bundle without it predates the fix.
-        "attn_vec_merge": "head_summed",
+        "bundle_format": weights["bundle_format"],
+        "attn_vec_merge": weights["attn_vec_merge"],
+        # Binds every claim above to the bytes they describe. Compare this, not the name
+        # of the directory -- `_fixed` was the runtime bundle and `_merged` the corrected
+        # one, which the names do not say.
+        "weights_sha256": weights["weights_sha256"],
+        "weights_bytes": weights["weights_bytes"],
+        "tensor_count": weights["tensor_count"],
+        "attn_vec_merge_provenance": weights["attn_vec_merge_provenance"],
         "bundle_entries": ["model.safetensors", "config.json", "norm_stats.json", "manifest.json"],
         "config_name": args.config_name,
         "exp_name": args.exp_name,
@@ -259,6 +328,16 @@ def main(args: Args) -> None:
         print(f"  copying PyTorch bundle from {torch_dir} …")
         shutil.copy2(torch_dir / "model.safetensors", out / "model.safetensors")
         shutil.copy2(torch_dir / "config.json", out / "config.json")
+        # The manifest's hash was taken from the source. Re-take it from what shipped, so
+        # the claim describes the bytes in this directory and not the ones it was copied
+        # from. A truncated or half-written copy is exactly the case a stale hash hides.
+        shipped_hash = inspect_weights(out / "model.safetensors",
+                                       args.assert_merge)["weights_sha256"]
+        if shipped_hash != weights["weights_sha256"]:
+            _fail(f"copy does not match source: {shipped_hash[:16]} != "
+                  f"{weights['weights_sha256'][:16]}")
+        print(f"  weights_sha256 {shipped_hash[:16]}…  ({weights['tensor_count']} tensors, "
+              f"attn_vec_merge={weights['attn_vec_merge']})")
 
     # Everything the two machines have to agree on, asserted here rather than left to
     # a reader. The slot assignment is the one that fails silently: base/left_wrist/
