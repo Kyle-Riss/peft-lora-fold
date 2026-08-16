@@ -1654,7 +1654,12 @@ deployment behavior(bundle-only, bootstrap CI) → 실제 로봇(관절 봉투 1
 | #2 §6 매핑 / #3 baseline 외부 행 / #4 사전성 / #7 Intro 순서 | ✅ | C4 머리말, §4.8 Table 2, 4.1 각주, §11 |
 | **D1 related work** | 🟡 **초안 완료** | `○` 표시 항목 원문 확인. **D1.1의 부정 주장이 최우선** |
 | bundle hash 재분류 | 🟢 **학습서버 몫 완료** | §4.9. 번들 3종 확정 + sha256 + 정책 출력 등가성. **남은 것은 젯슨의 run→해시 매핑뿐** |
-| 변환기 manifest 3-상태화 | 🔲 | `attn_vec_merge ∈ {head_summed, runtime, ordinary}`, `bundle_format`에 runtime 구분, `weights_sha256` 추가 (§4.9) |
+| 변환기 manifest 3-상태화 | ✅ | `inspect_weights`가 내용에서 유도. `weights_sha256`·`tensor_count`·`attn_vec_merge_provenance` (§4.10) |
+| **경계 ② 도달성 감사** | ✅ **신규** | `audit_reachable.py`. 세 번들 공통 **1.58 GB / 21.84% 미도달** (§4.11a) |
+| **경계 ③ 계보 상단 결속** | ✅ **신규** | `hash_params_tree()` → manifest `source_params_sha256`. E7 `11addc9c…` (§4.11d) |
+| **§4.3 flow 증폭 재측정** | ✅ **신규** | `measure_flow_amplification.py` — 조건 JSON 동반. 구 수치는 산출 조건 미기록이라 대체 |
+| **§4.7 지연 통계 정정** | ✅ **신규** | sd 표에 추가. "sd 안"은 틀린 통계 → t=6.1로 분해되나 순서 교락 (§4.7) |
+| **경계 ⑤ 실행 기록** | 🔲 | 롤아웃 로그에 `weights_sha256` 기입 — **젯슨 몫**. 이게 없어서 run→번들 매핑이 사후 추론이 됐다 |
 | derived 4.9% vs runtime 0.0% | 🟡 **fold 원인 배제(추론)** | §4.9: 정책 출력 차이 chunk당 **0.0070°**(결함 4.5767°의 1/654, 성분은 bf16 저장 §3.4). 이 크기로 4.9%p를 만들 수 없다. ⚠️ **이건 크기 논증이지 측정이 아니다.** derived 30회의 **envelope-out 산포**를 받아 4.9%p를 덮는지 보면 데이터로 닫힌다 — 젯슨 질의에 포함됨 |
 | Jetson trial-level | 🔲 | 10·10·30 per-run 값 대기 |
 | ⑥-B 독립 재현 | 🔲 | 새 카메라 배치 + 수집 대기 |
