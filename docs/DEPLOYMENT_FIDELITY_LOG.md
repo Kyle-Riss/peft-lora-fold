@@ -1510,8 +1510,8 @@ transformers는 중복 제거를 **`data_ptr()` 기준**으로 한다. 이름이
 | ⑥-A 실기 (기존 ckpt) | 🟡 | 봉투 1.2%→100%, 파지점 547.6→3.6 mm. **번들 재분류 완료(§4.9)이나 run→해시 매핑이 젯슨 측 미확인** |
 | ⑥-B 독립 재현 | 🔴 | 새 카메라 배치 · 새 수집 대기 |
 | ⑦ 대안 대비 | 🟢 | Table 1 + 외부 어댑터 Table 2 (§4.8) |
-| ⑧-A 비용 (RTX) | 🟢 | +0.45%, sd 안 |
-| ⑧-B 비용 (Jetson) | 🟢 | −0.18%, sd 안 |
+| ⑧-A 비용 (RTX) | 🟢 | **runtime→derived −12.71 ms (−7.2%)**. ordinary→derived는 +0.73 ms (+0.45%)로 t=6.1이나 순서 교락 → 귀속 불가 (§4.7) |
+| ⑧-B 비용 (Jetson) | 🟢 | **runtime→derived −144.7 ms (−4.9%)**. ordinary→derived −0.18%는 같은 이유로 귀속 불가 (§4.7) |
 
 **게이트에서 남은 것은 ⑥-B, 그리고 ⑥-A의 run→해시 매핑이다.** (게이트 밖 잔여는 §12.)
 
@@ -1608,9 +1608,15 @@ examples/lora_fold_external_test.py     외부 3개 프로젝트 6 lowering (§4
 
 ```
 checkpoints/pi05_e7_grounded_lora/e7_grounded_v1/
-  19999_pytorch_lora_merged           C  equation-derived  (배포본)
-  19999_pytorch_lora_merged_NAIVE     B  ordinary fold     (게이트 우회로 재생성)
-  19999_pytorch_lora_merged_RUNTIME   A  runtime adapter
+  19999_pytorch_lora_merged           derived   equation-derived  (배포본)
+  19999_pytorch_lora_merged_NAIVE     ordinary  결함 fold (게이트 우회로 재생성)
+  19999_pytorch_lora_merged_RUNTIME   runtime   어댑터 그래프 유지
+
+E6 대조 (§4.4, `build_control_arm.py` 산출):
+checkpoints/pi05_e6_v23_lora/e6_2cam_lora_v23/
+  19999_pytorch_lora_merged  runtime (884)   19999_pytorch_ordinary   19999_pytorch_derived
+
+⚠️ 글자(A/B/C)는 2026-08-16에 폐기됐다. runtime / ordinary / derived로만 부른다.
 ```
 
 ---
