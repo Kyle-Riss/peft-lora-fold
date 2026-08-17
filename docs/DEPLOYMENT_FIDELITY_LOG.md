@@ -1403,6 +1403,100 @@ PyTorch·TensorFlow의 ONNX 변환 이슈 N=200 분석. 원문 수치:
 우리 기여는 그걸 **식에서 유도하고, 일반화하고, 게이트로 강제하고, 물리 거동까지 추적한**
 것이다. 이 구분을 흐리면 D1 전체의 신뢰가 무너진다.
 
+# D2 — 파이프라인 밖 사례 (2026-08-17, 진행 중)
+
+§11.0의 11건은 전부 **한 파이프라인**(openpi → E7/E6 → Jetson) 안에서 나왔다.
+그대로면 "당신네 코드베이스 얘기"로 읽힌다. 같은 실패 형태가 **독립 구현체**에도
+있는지 세는 것이 D2다.
+
+**판정 기준은 "버그가 있는가"가 아니다.** 그건 라이브러리마다 우연에 좌우된다.
+기준은 이것이다:
+
+> (a) plain Linear를 넘는 연산자에 LoRA/변환을 적용하는가 · (b) fold/merge를 수행하는가 ·
+> (c) **fold된 연산자를 fold 전 연산자와 수치로 대조하는가.**
+> `(a) ∧ (b) ∧ ¬(c)` 이면 그 경계는 **무방비**다 — 지금 버그가 없어도.
+
+전부 오프라인 재현 가능(이 저장소 `.venv`). 버전 고정: `diffusers 0.33.1`,
+`transformers 4.53.2`.
+
+| # | 사례 | 위치 | 경계 | 판정 |
+|---|---|---|---|---|
+| F1 | `safe_fusing`이 NaN만 본다 | diffusers `models/lora.py:132-138, 333-341, 419-425` | ① 수치 | (a)∧(b)∧¬(c) |
+| F2 | `from_pretrained`가 missing key를 경고하고 진행 | transformers `modeling_utils.py:5385-5389` | ② 구성 | fail-open |
+| F3 | 상류가 "random tensor"를 문서화하고 수용 | transformers `modeling_utils.py:3837-3841` (주석) | ③ 내용 | 알려진 채 수용됨 |
+| F4 | 저장측은 `data_ptr` 그룹핑, 감사측은 규약 없음 | transformers `modeling_utils.py:3813` | 방법론 | 비대칭 |
+
+## F1 — "safe"가 검사하는 것은 안전이 아니라 유한성
+
+`LoRACompatibleLinear._fuse_lora` / `LoRACompatibleConv._fuse_lora` / 텍스트 인코더
+래퍼, 셋 다 fold 후 유일한 검사가 이것이다:
+
+```python
+if safe_fusing and torch.isnan(fused_weight).any().item():
+    raise ValueError("This LoRA weight seems to be broken. ...")
+```
+
+`fused_weight`가 fold 전 모듈과 같은 함수를 계산하는지는 **묻지 않는다.**
+우리 `attn_vec` 결함은 NaN을 만들지 않는다 — 유한하고, shape이 맞고, 값이 틀리다.
+따라서 `safe_fusing=True`로도 통과한다. **형식 검사를 안전 검사로 이름 붙인 사례.**
+
+주의(과대주장 금지): 이 경로는 `deprecate(...)`로 표시돼 있고 diffusers의 현행 경로는
+PEFT 백엔드다. PEFT는 이 `.venv`에 없어 미확인 — D2 확장 대상.
+
+## F2 — 로딩은 fail-open이다
+
+```python
+if len(missing_keys) > 0:
+    logger.warning(
+        f"Some weights of {model.__class__.__name__} were not initialized from the model "
+        f"checkpoint at {pretrained_model_name_or_path} and are newly initialized: {missing_keys}\n"
+        "You should probably TRAIN this model ...")
+```
+
+경고 후 **사용 가능한 모델을 반환한다.** shape 불일치도 같은 처리(5407-5410).
+`strict=True`는 독립 헬퍼 `load_sharded_checkpoint`(411-479)에만 있고
+`from_pretrained` 경로는 `strict=False`로 부른다(489, 733).
+
+**이것이 우리 `lm_head` 526 MB가 난수로 출하된 기전 그 자체다**(§4.11). 우리 변환 로그의
+`missing keys (2): paligemma.lm_head.weight, gemma_expert.lm_head.weight`는 예외가 아니라
+설계된 동작이다. → §11.0 #3은 우리 실수가 아니라 **생태계 기본값의 인스턴스**다.
+
+## F3 — 상류가 이미 알고 있고, 경고를 택했다
+
+`save_pretrained`의 tied-weight 정리 주석(3837-3841):
+
+> When not all duplicates have been cleaned, still remove those keys, but put a clear warning.
+> **If the link between tensors was done at runtime then `from_pretrained` will not get the key
+> back leading to random tensor.** A proper warning will be shown during reload (if applicable) ...
+
+"난수 텐서가 된다"를 상류가 **명시하고 수용한다.** 이 논문의 주장은 "아무도 몰랐다"가
+아니라 **"알려진 위험에 강제가 없다"**여야 한다. 이 인용이 그 문장을 지탱한다.
+
+## F4 — 저장은 storage로, 감사는 이름으로
+
+```python
+shared_ptrs = {ptr: names for ptr, names in ptrs.items() if len(names) > 1}
+```
+
+transformers는 중복 제거를 **`data_ptr()` 기준**으로 한다. 이름이 부족하다는 것을 전제한
+설계다. 반면 우리 최초 도달성 감사는 이름 기준이었고 1.58 GB 오탐을 냈다(§4.11a, §10).
+
+**비대칭이 요점이다** — 저장측에는 규약이 있는데 **감사측에는 없다.** §11.0 #10은 우리
+부주의가 아니라 규약 부재의 결과다. 감사 도구는 `data_ptr` 그룹핑을 기본으로 해야 한다.
+
+## 남은 대상 (미확인)
+
+| 대상 | 물을 것 | 필요 |
+|---|---|---|
+| PEFT `merge_and_unload` | Conv/Embedding/MoE fold에 등가 검증이 있는가 | 네트워크 |
+| vLLM · LoRAX 서빙 | fused QKV·GQA에 LoRA를 접을 때 축 처리 | 네트워크 |
+| ONNX export / TensorRT | opset 차이·BatchNorm folding에 의미 대조가 있는가 | 네트워크 |
+| 양자화 (bnb, AWQ) | scale folding 후 원 연산자 대조 | 네트워크 |
+| 서빙 로그 (TGI, Triton) | 추론 기록에 가중치 해시가 남는가 (경계 ⑤) | 네트워크 |
+
+⚠️ **셀 때 규칙**: "버그 발견"으로 세지 말 것. `(a)∧(b)∧¬(c)`의 **무방비 경계 수**로 센다.
+0건이 나와도 결과다 — 그건 위험이 einsum-LoRA를 쓰는 프레임워크에 국한된다는 scoping이 된다.
+
 # 8. 게이트 현황 (2026-08-16)
 
 | | | 근거 |
