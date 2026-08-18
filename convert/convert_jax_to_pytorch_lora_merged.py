@@ -18,6 +18,7 @@ Then the existing slicing logic from ``convert_jax_model_to_pytorch`` is reused.
 """
 from __future__ import annotations
 
+import dataclasses
 import json
 import os
 import pathlib
@@ -404,6 +405,13 @@ def convert_pi0_checkpoint_with_lora_merge(
     attn_vec_runtime: bool = False,
 ):
     print(f"=== Convert (LoRA-merged): {checkpoint_dir}  ->  {output_path} ===")
+    # The adapter tensors are only saved if the model actually has the branch to hold
+    # them. Built from a config with attn_vec_lora_runtime=False they load as
+    # `unexpected` and `save_model` silently drops them -- the flag extracts an adapter
+    # and then throws it away, producing a bundle byte-indistinguishable from a merged
+    # one. Force the field to agree with the flag.
+    if attn_vec_runtime and not model_config.attn_vec_lora_runtime:
+        model_config = dataclasses.replace(model_config, attn_vec_lora_runtime=True)
     print(f"Model config: {model_config}")
 
     initial_params = slice_initial_orbax_checkpoint_with_lora(
@@ -458,6 +466,12 @@ def convert_pi0_checkpoint_with_lora_merge(
     missing, unexpected = pi0_model.load_state_dict(all_params, strict=False)
     if unexpected:
         print(f"unexpected keys ({len(unexpected)}): {unexpected[:5]}{'...' if len(unexpected)>5 else ''}")
+    dropped = [k for k in unexpected if "o_lora" in k]
+    if dropped:
+        raise RuntimeError(
+            f"{len(dropped)} runtime attn_vec adapter tensors have no home in the model and "
+            f"would be dropped on save; the bundle would claim 'runtime' while carrying a "
+            f"merged graph. First: {dropped[:2]}")
     if missing:
         print(f"missing keys ({len(missing)}): {missing[:5]}{'...' if len(missing)>5 else ''}")
 

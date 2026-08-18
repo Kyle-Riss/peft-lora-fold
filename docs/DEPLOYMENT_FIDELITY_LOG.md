@@ -1719,10 +1719,15 @@ examples/lora_fold_external_test.py     외부 3개 프로젝트 6 lowering (§4
 ## 번들
 
 ```
-checkpoints/pi05_e7_grounded_lora/e7_grounded_v1/
-  19999_pytorch_lora_merged           derived   equation-derived  (배포본)
-  19999_pytorch_lora_merged_NAIVE     ordinary  결함 fold (게이트 우회로 재생성)
-  19999_pytorch_lora_merged_RUNTIME   runtime   어댑터 그래프 유지
+e7_grounded_v1 3-arm (2026-08-18 중복 정리 후 실제 위치)
+  runtime   /home/billy/26kp/e7_bundle_v1_fixed    sha256 9ce49845d2ac41ce...
+  ordinary  /home/billy/26kp/e7_bundle_v1          sha256 (배포 번들, manifest 참조)
+  derived   /home/billy/26kp/e7_bundle_v1_merged   sha256 f648be200b6ca8f1...
+  ordinary(재생성)
+            checkpoints/pi05_e7_grounded_lora/e7_grounded_v1/19999_pytorch_lora_merged_NAIVE
+
+  ※ 위 runtime/derived는 checkpoints/…/19999_pytorch_lora_merged{,_RUNTIME}와
+    바이트 동일(sha256 대조 완료)했고, 디스크 확보를 위해 repo 내 사본만 삭제했다.
 
 E6 대조 (§4.4, `build_control_arm.py` 산출):
 checkpoints/pi05_e6_v23_lora/e6_2cam_lora_v23/
