@@ -58,12 +58,207 @@ class Args:
     force: bool = False
     no_params: bool = False
     """Skip the weights (~5 GB) — for verifying the contract wiring alone."""
+    cag_omega: float | None = None
+    """Emit the guidance contract alongside the weights, at this omega.
+
+    Category-augmented guidance is not a weight -- it is how the policy is run: a
+    conditional and a category-neutral branch integrated together at every denoising
+    step. Omega and the neutral wording are therefore part of the policy's behaviour,
+    not notes about an experiment, and a bundle that ships the weights without them
+    describes a different policy than the one that was validated. Left unset, the
+    bundle carries no guidance contract and the robot runs a single branch."""
+    assert_rendered_prompts: bool = False
+    """Export even though the contract hash moved, having verified the deployed prompts
+    another way: every task string in the dataset re-renders byte-identically from the
+    live templates.
+
+    The hash covers ALL phase-template families on purpose -- editing a family a run does
+    not use still has to invalidate the checkpoint, because the families are the
+    manipulated variable of the main ablation. So adding a family legitimately moves the
+    hash without touching a single deployed prompt, and there is no way for the hash alone
+    to tell that case from a real drift.
+
+    This flag does not skip the check. It re-renders the dataset's task strings from the
+    live templates and refuses unless every one matches, then records in the manifest that
+    the hash diverged and what was verified instead. Use it only for that case."""
     assert_merge: str | None = None
     """Escape hatch for bundles converted before the merge state was stamped into the
     weights. Pass the state you have independently verified (e.g. `head_summed`) and the
     manifest will record that it was asserted rather than derived. Do not use it to
     declare something you have not measured — that is the failure this field exists to
     prevent."""
+
+
+# Families that name the destination in the prompt. The policy is supposed to read the
+# shelf signs and work out where to go; a prompt that says "to the left shelf" hands it
+# the answer. The arm then performs better and the experiment measures nothing, and
+# nothing in the logs distinguishes the two. So such a family must never leave in a
+# bundle, however it got selected.
+_DESTINATION_NAMING_STYLES = ("destination", "both")
+
+
+def _tensor_contract(weights: Path) -> dict:
+    """Read the M2' tensors out of the weights and record what is actually there.
+
+    The manifest names a checkpoint and a config; both are claims. This is not -- it is
+    the list of tensors the deployed policy needs, with the shape and dtype found in the
+    file being shipped. A bundle that lost the grounding adapter fails this here rather
+    than on the robot, where its absence does not look like an absence: the policy still
+    runs, and the guidance it ships with then pushes it the wrong way.
+    """
+    from openpi.models_pytorch import pi0_pytorch as _pt  # noqa: F401  (import guard only)
+
+    with weights.open("rb") as fh:
+        header_len = struct.unpack("<Q", fh.read(8))[0]
+        header = json.loads(fh.read(header_len))
+
+    required = {
+        "camera_role": "camera_role",
+        "qg.w_q.weight": "query_grounding/w_q/kernel",
+        "qg.w_q.bias": "query_grounding/w_q/bias",
+        "qg.w_z.weight": "query_grounding/w_z/kernel",
+        "qg.w_z.bias": "query_grounding/w_z/bias",
+        "qg.a.weight": "query_grounding/a/kernel",
+        "qg.a.bias": "query_grounding/a/bias",
+        "qg_gamma": "query_grounding/gamma",
+        "qg.ln.weight": "query_grounding/ln/scale",
+        "qg.ln.bias": "query_grounding/ln/bias",
+    }
+    absent = [k for k in required if k not in header]
+    if absent:
+        _fail(
+            f"{weights} is missing {len(absent)} of the tensors the grounding adapter is "
+            f"made of: {absent}. Either the checkpoint predates M2' or the converter "
+            f"dropped them. Shipping it would deploy the baseline under this bundle's name."
+        )
+    return {
+        "required_inference_modules": ["camera_role", "query_grounding"],
+        # `_grounding_loss` is the only reader of these and it runs solely during training.
+        "training_only_not_shipped": ["query_grounding/p_q", "query_grounding/p_v"],
+        "tensors": [
+            {
+                "dest_key": dst,
+                "source_path": src,
+                "conversion_rule": "transpose" if dst.endswith(".weight") and "ln" not in dst
+                                    and dst != "camera_role" else "asis",
+                "required": True,
+                "shape": header[dst]["shape"],
+                # safetensors writes "BF16"; spell it the way torch does so the two
+                # sides of a comparison are not tripped up by the abbreviation.
+                "dtype": {"bf16": "bfloat16", "f32": "float32", "f16": "float16"}.get(
+                    header[dst]["dtype"].lower(), header[dst]["dtype"].lower()
+                ),
+            }
+            for dst, src in required.items()
+        ],
+    }
+
+
+def _build_cag_config(phase_style: str, tok: TokenizerSpec, omega: float, meta_dir: Path) -> dict:
+    """Derive the guidance contract, and refuse if a neutral prompt changes the length.
+
+    The neutral branch replaces the category word with a filler. The replacement has to
+    tokenize to the same length: the action suffix's positions are laid out after the
+    prompt, so a branch that is one token shorter evaluates its velocity field at
+    different positions than the branch it is being mixed with. That mistake once
+    inverted the CAG result, and it leaves no trace in any log -- so the lengths are
+    measured here rather than asserted.
+    """
+    from e7_prompt import templates as _tmpl
+
+    from openpi.models import tokenizer as _tok
+
+    words = sorted({_tmpl.CATEGORY_TEXT.get(c, c) for c in _tmpl.CANONICAL_CATEGORIES})
+    tokenizer = _tok.PaligemmaTokenizer(max_len=tok.max_token_len)
+    rule, checks = {}, []
+    for word in words:
+        # One filler token per category token, so the substitution is length-preserving by
+        # construction -- and measured below, because "by construction" is what the
+        # liberal_arts case already broke once.
+        filler = "target" if len(word.split()) == 1 else "target item"
+        rule[word] = filler
+        lens = []
+        for text in (f"carry the {word} book to the appropriate shelf",
+                     f"carry the {filler} book to the appropriate shelf"):
+            _tokens, mask = tokenizer.tokenize(text)
+            lens.append(int(mask.sum()))
+        checks.append({"category": word, "filler": filler, "conditioned_tokens": lens[0],
+                       "neutral_tokens": lens[1], "equal": lens[0] == lens[1]})
+    bad = [c for c in checks if not c["equal"]]
+    if bad:
+        _fail(
+            "the neutral prompt rule does not preserve token length: "
+            + "; ".join(f"{c['category']}->{c['filler']} {c['conditioned_tokens']}!={c['neutral_tokens']}"
+                        for c in bad)
+            + ". The two guidance branches would be evaluated at different positions."
+        )
+    return {
+        "contract_version": "v1",
+        "enabled": True,
+        "guidance_scale": float(omega),
+        "form": "cfg_velocity_mix",
+        "mix_at": "every_denoising_step",
+        "denoise_steps": 10,
+        "phase_style": phase_style,
+        "conditioned_prompt": "the category-specific string from tasks.jsonl, verbatim",
+        "neutral_prompt_rule": rule,
+        "neutral_token_lengths": checks,
+        "neutral_must_match_token_length": True,
+        "branch_metadata": ("each branch carries its own KV cache, attention mask, prefix "
+                            "length and position indices; sharing any of them is forbidden"),
+        "note": ("Mixing once on the final action is not equivalent: the destination statistic "
+                 "is computed on 3-way centered actions, where a linear mix cancels and omega "
+                 "has no effect. Changing omega or the neutral wording makes this a different "
+                 "policy from the one that was validated."),
+    }
+
+
+def _verify_rendered_prompts(meta_dir: Path, phase_style: str, problems: list[str]) -> dict:
+    """Re-render the dataset's task strings and require every one to match."""
+    if phase_style in _DESTINATION_NAMING_STYLES:
+        _fail(
+            f"phase_style={phase_style!r} puts the destination in the prompt. That is the "
+            f"answer the policy is meant to read off the shelf signs, so a bundle carrying "
+            f"it cannot be used for the grounding claim. Export the category family."
+        )
+    from e7_prompt import templates as _tmpl
+
+    tasks_path = meta_dir / "tasks.jsonl"
+    if not tasks_path.is_file():
+        _fail(f"--assert-rendered-prompts needs {tasks_path} to check against")
+    shipped_tasks = [json.loads(line)["task"] for line in tasks_path.read_text(encoding="utf-8").splitlines() if line.strip()]
+
+    # CATEGORY_TEXT is an override table, not the mapping: it holds only the one
+    # canonical name whose prompt form differs (`liberal_arts` -> "liberal arts").
+    # The categories themselves are the canonical values, so derive the prompt words
+    # from those and let CATEGORY_TEXT rewrite the ones it covers.
+    words = sorted({_tmpl.CATEGORY_TEXT.get(c, c) for c in _tmpl.CANONICAL_CATEGORIES})
+    family = _tmpl.PHASE_TEMPLATE_SETS[phase_style]
+    renderable = set()
+    for group in family.values():
+        for template in group:
+            for category in words:
+                for destination in ("left", "center", "right"):
+                    try:
+                        renderable.add(template.format(cat=category, obj="book", tgt=destination))
+                    except (KeyError, IndexError):
+                        pass
+    unrenderable = [t for t in shipped_tasks if t not in renderable]
+    if unrenderable:
+        _fail(
+            "--assert-rendered-prompts: the contract hash moved AND the deployed prompts "
+            f"moved with it. {len(unrenderable)} of {len(shipped_tasks)} task strings no "
+            f"longer re-render from the live templates, e.g. {unrenderable[0]!r}. This is "
+            "the drift the hash exists to catch — do not override it."
+        )
+    return {
+        "contract_hash_diverged": True,
+        "verified_instead": f"all {len(shipped_tasks)} dataset task strings re-render byte-identically",
+        "phase_style_verified": phase_style,
+        "category_words": words,
+        "hash_problems": list(problems),
+        "note": "the hash covers every phase-template family, so adding an unused family moves it without touching a deployed prompt",
+    }
 
 
 def inspect_weights(path: Path, asserted: str | None = None) -> dict:
@@ -180,6 +375,7 @@ def main(args: Args) -> None:
         if not tcfg_path.is_file():
             _fail(f"{torch_dir} has model.safetensors but no config.json")
         tcfg = json.loads(tcfg_path.read_text(encoding="utf-8"))
+        model_precision = tcfg.get("precision", "unknown")
         missing = [k for k in ("config_name", "image_keys", "max_token_len", "pi05",
                                "vision_lora_layer_range") if k not in tcfg]
         if missing:
@@ -231,8 +427,16 @@ def main(args: Args) -> None:
         shipped, shipped.get("prompt_style", ""), shipped.get("reference_layout") or {}, tok,
         phase_style=shipped_phase_style,
     )
+    contract_note = None
     if problems:
-        _fail("contract disagrees with the live config:\n    " + "\n    ".join(problems))
+        hash_only = all("hash" in p for p in problems)
+        if not (args.assert_rendered_prompts and hash_only):
+            _fail("contract disagrees with the live config:\n    " + "\n    ".join(problems))
+        # Only the digest moved. Decide it on the prompts themselves: re-render every
+        # task string the dataset actually contains and require an exact match. A family
+        # added after training moves the hash and changes nothing here; a drift in the
+        # deployed family fails on the first string.
+        contract_note = _verify_rendered_prompts(meta_dir, shipped_phase_style, problems)
 
     # verify_contract only recomputes the hash from (style, tables, live tokenizer).
     # The tokenizer block PRINTED in the contract is a separate copy, and Jetson
@@ -257,6 +461,7 @@ def main(args: Args) -> None:
         )
 
     _E7_SLOTS = ("base_0_rgb", "left_wrist_0_rgb", "right_wrist_0_rgb")
+    model_precision = "unknown"
     out = args.out
     if out.exists():
         if not args.force:
@@ -346,6 +551,31 @@ def main(args: Args) -> None:
     ns_dir.mkdir(parents=True, exist_ok=True)
     shutil.copy2(norm, ns_dir / "norm_stats.json")
     manifest["norm_stats_path_in_bundle"] = f"assets/{repo_id}/norm_stats.json"
+    if contract_note is not None:
+        manifest["prompt_contract_override"] = contract_note
+    if not args.no_params:
+        manifest["tensor_contract"] = _tensor_contract(torch_dir / "model.safetensors")
+        print(f"    OK   tensor contract       "
+              f"{len(manifest['tensor_contract']['tensors'])}/10 grounding tensors present")
+    manifest["train_config"] = args.config_name
+    # The earlier hand-built manifest called the whole 984 "prefix_tokens". It is not --
+    # 968 is the prefix and the remaining 16 are the action suffix. Name both.
+    manifest["prefix_tokens"] = manifest["image_tokens"] + int(model.max_token_len)
+    manifest["suffix_tokens"] = int(model.action_horizon)
+    manifest["precision"] = model_precision
+    if args.cag_omega is not None:
+        cag = _build_cag_config(shipped_phase_style, tok, args.cag_omega, meta_dir)
+        (out / "cag_config.json").write_text(
+            json.dumps(cag, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+        )
+        manifest["bundle_entries"] = [*manifest["bundle_entries"], "cag_config.json"]
+        manifest["guidance"] = {
+            "guidance_scale": cag["guidance_scale"],
+            "form": cag["form"],
+            "config_in_bundle": "cag_config.json",
+        }
+        print(f"    OK   guidance              CAG omega={cag['guidance_scale']:g}, "
+              f"neutral lengths equal for {len(cag['neutral_token_lengths'])} categories")
     manifest["bundle_entries"] = ["model.safetensors", "config.json",
                                   f"assets/{repo_id}/norm_stats.json", "manifest.json"]
     (out / "manifest.json").write_text(

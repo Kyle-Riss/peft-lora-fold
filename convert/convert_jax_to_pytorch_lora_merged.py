@@ -387,6 +387,14 @@ CCW_CONTRACT = [
 # `train and qg_lambda > 0`; M2' takes the `qg_direct` branch and never touches them.
 CCW_TRAINING_ONLY = ("query_grounding/p_q", "query_grounding/p_v")
 
+# Tied weights: safetensors writes the shared storage once, so the second name is absent
+# from the file by design and the tie supplies it at load. Verified for this model --
+# both names resolve to the same ``data_ptr`` after loading, and the values match.
+TIED_PARAMETERS = [
+    ("paligemma_with_expert.paligemma.model.language_model.embed_tokens.weight",
+     "paligemma_with_expert.paligemma.lm_head.weight"),
+]
+
 
 def extract_contract_params(flat_params: dict, *, require: bool) -> dict[str, torch.Tensor]:
     """Carry `camera_role` and `query_grounding` across, or refuse to build a bundle."""
@@ -548,8 +556,28 @@ def convert_pi0_checkpoint_with_lora_merge(
             f"{len(dropped)} runtime attn_vec adapter tensors have no home in the model and "
             f"would be dropped on save; the bundle would claim 'runtime' while carrying a "
             f"merged graph. First: {dropped[:2]}")
+    # A key with no source keeps its random initialisation and the conversion still
+    # "succeeds" -- the same silence that dropped camera_role and query_grounding, one
+    # level up. The contract check above only covers the ten tensors it knows about, so
+    # anything added to the model later would slip through here. Fail instead.
+    #
+    # The one legitimate absence is a tied pair: safetensors stores tied tensors once, so
+    # the second name is genuinely not in the file and is filled by the tie.
+    tied_ok = {
+        name
+        for name, other in TIED_PARAMETERS
+        if all(k in all_params or k in dict(pi0_model.named_parameters()) for k in (other,))
+    }
+    unsourced = [k for k in missing if k not in tied_ok]
+    if unsourced:
+        raise RuntimeError(
+            f"{len(unsourced)} model parameters have no source in the checkpoint and would "
+            f"ship randomly initialised: {unsourced[:5]}{'...' if len(unsourced) > 5 else ''}. "
+            f"Either the module was added without extending CCW_CONTRACT, or the checkpoint "
+            f"predates it. Do not silence this -- it is how M2' nearly shipped as M0."
+        )
     if missing:
-        print(f"missing keys ({len(missing)}): {missing[:5]}{'...' if len(missing)>5 else ''}")
+        print(f"missing keys ({len(missing)}, all tied): {missing}")
 
     if precision == "float32":
         pi0_model = pi0_model.to(torch.float32)
