@@ -365,6 +365,71 @@ def extract_vision_lora_per_layer(
     return out
 
 
+# ── Deployment Contract v1 §1.5.2 ──────────────────────────────────────────────
+# Tensors the JAX side trains outside LoRA. The converter used to know nothing about
+# them and dropped them without a word, which produced a bundle that claimed to be M2'
+# while carrying something close to M0. Required entries are fail-closed below.
+#
+#   JAX source path                     dest PyTorch key      rule
+CCW_CONTRACT = [
+    ("camera_role",                     "camera_role",        "asis",      True),
+    ("query_grounding/w_q/kernel",      "qg.w_q.weight",      "transpose", True),
+    ("query_grounding/w_q/bias",        "qg.w_q.bias",        "asis",      True),
+    ("query_grounding/w_z/kernel",      "qg.w_z.weight",      "transpose", True),
+    ("query_grounding/w_z/bias",        "qg.w_z.bias",        "asis",      True),
+    ("query_grounding/a/kernel",        "qg.a.weight",        "transpose", True),
+    ("query_grounding/a/bias",          "qg.a.bias",          "asis",      True),
+    ("query_grounding/gamma",           "qg_gamma",           "asis",      True),
+    ("query_grounding/ln/scale",        "qg.ln.weight",       "asis",      True),
+    ("query_grounding/ln/bias",         "qg.ln.bias",         "asis",      True),
+]
+# Training-only: `_grounding_loss` is the only reader of these, and it runs solely under
+# `train and qg_lambda > 0`; M2' takes the `qg_direct` branch and never touches them.
+CCW_TRAINING_ONLY = ("query_grounding/p_q", "query_grounding/p_v")
+
+
+def extract_contract_params(flat_params: dict, *, require: bool) -> dict[str, torch.Tensor]:
+    """Carry `camera_role` and `query_grounding` across, or refuse to build a bundle."""
+    out, missing = {}, []
+    for src, dst, rule, required in CCW_CONTRACT:
+        if src not in flat_params:
+            if required and require:
+                missing.append(src)
+            continue
+        v = np.asarray(flat_params[src])
+        if rule == "transpose":
+            v = v.T
+        # ``ascontiguousarray`` promotes a 0-d array to shape (1,), which turns the
+        # scalar gate into a length-1 vector and trips the shape check below. Keep the
+        # rank by restoring it afterwards.
+        out[dst] = torch.from_numpy(np.ascontiguousarray(v).reshape(v.shape))
+    if missing:
+        raise RuntimeError(
+            "Deployment Contract v1 violated: the checkpoint is missing required inference "
+            f"tensors {missing}. Without them the exported policy is close to M0, and M0 "
+            "under this bundle's guidance measures worse than no guidance. Refusing to "
+            "export. If this checkpoint genuinely predates the modules, pass "
+            "--no-contract to build a legacy bundle and label it as such."
+        )
+    return out
+
+
+def assert_contract_complete(model_sd: dict, produced: dict) -> None:
+    """Every required destination key must exist in the model and have the right shape."""
+    bad = []
+    for _src, dst, _rule, required in CCW_CONTRACT:
+        if not required:
+            continue
+        if dst not in produced:
+            bad.append(f"{dst}: not produced by the converter")
+        elif dst not in model_sd:
+            bad.append(f"{dst}: no home in PI0Pytorch (module not ported?)")
+        elif tuple(model_sd[dst].shape) != tuple(produced[dst].shape):
+            bad.append(f"{dst}: shape {tuple(produced[dst].shape)} vs model {tuple(model_sd[dst].shape)}")
+    if bad:
+        raise RuntimeError("Deployment Contract v1 violated:\n  " + "\n  ".join(bad))
+
+
 def slice_initial_orbax_checkpoint_with_lora(
     checkpoint_dir: str,
     restore_precision: str | None = None,
@@ -388,11 +453,18 @@ def slice_initial_orbax_checkpoint_with_lora(
     if vision_lora_layer_range is not None:
         vision_lora_pt_params = extract_vision_lora_per_layer(paligemma_flat, vision_lora_layer_range)
     print(f"After merge + vision-lora extract: {len(paligemma_flat)} paligemma keys.")
+    # ``camera_role`` and ``query_grounding`` sit at the root, as siblings of
+    # ``PaliGemma`` -- flattening only the PaliGemma subtree is exactly how they went
+    # missing. Carry the whole root through so the contract check can see them.
+    root_flat = traversals.flatten_mapping(
+        {k: v for k, v in params.items() if k not in ("PaliGemma",)}, sep="/"
+    )
     return {
         "paligemma_params": paligemma_flat,
         "projection_params": params,
         "vision_lora_pt_params": vision_lora_pt_params,
         "attn_vec_lora_pt_params": attn_vec_lora_pt_params,
+        "flat_params": root_flat,
     }
 
 
@@ -461,8 +533,12 @@ def convert_pi0_checkpoint_with_lora_merge(
     pi0_model = openpi.models_pytorch.pi0_pytorch.PI0Pytorch(model_config)
     vision_lora_pt_params = initial_params.get("vision_lora_pt_params", {})
     attn_vec_lora_pt_params = initial_params.get("attn_vec_lora_pt_params", {})
+    contract_params = extract_contract_params(
+        initial_params.get("flat_params", {}), require=not getattr(model_config, "_legacy_bundle", False)
+    )
+    assert_contract_complete(pi0_model.state_dict(), contract_params)
     all_params = {**paligemma_params, **gemma_params, **projection_params,
-                  **vision_lora_pt_params, **attn_vec_lora_pt_params}
+                  **vision_lora_pt_params, **attn_vec_lora_pt_params, **contract_params}
     missing, unexpected = pi0_model.load_state_dict(all_params, strict=False)
     if unexpected:
         print(f"unexpected keys ({len(unexpected)}): {unexpected[:5]}{'...' if len(unexpected)>5 else ''}")
