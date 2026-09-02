@@ -29,6 +29,7 @@ There is no ``params/`` and no ``tokenizer_config/`` in this format.
 
 from __future__ import annotations
 
+import copy
 import dataclasses
 import hashlib
 import json
@@ -495,6 +496,50 @@ def main(args: Args) -> None:
                inspect_weights(torch_dir / "model.safetensors", args.assert_merge))
     # The upstream end of the lineage: bind the checkpoint by content, not by name.
     src_sha, src_bytes = hash_params_tree(ckpt / "params")
+
+    # The two STEP 8 arms do NOT present the same interface to the executor, and nothing
+    # in the weights says which one this is. `chunk_relative_actions` puts AbsoluteActions
+    # on the output side, so such a policy hands over absolute joint targets and the
+    # executor must add nothing; without it the output is a per-frame delta the executor
+    # has to integrate. This was a hardcoded string until 2026-09-01 and therefore
+    # described sgrel as frame-delta -- an executor believing it would have integrated
+    # absolute joint angles. Derive it, and refuse rather than guess.
+    _chunk_relative = getattr(train_cfg.data, "chunk_relative_actions", None)
+    if not isinstance(_chunk_relative, bool):
+        _fail(
+            f"{args.config_name}: data.chunk_relative_actions is {_chunk_relative!r}. The "
+            "action semantics cannot be guessed -- an executor that integrates absolute "
+            "joint targets drives the arm through its own workspace."
+        )
+    # 계약 본문을 손으로 옮겨 적지 않는다. 철자가 갈라지면 게이트가 아무것도 안 잡는다.
+    # (`make_contract_fixture.py` 가 fixture 를 찍을 때 쓰는 것과 같은 파일이다.)
+    _schema_path = Path("docs/deploy/contract_2_1_0_schema.json")
+    if not _schema_path.is_file():
+        _fail(f"no action contract schema at {_schema_path} -- cannot emit a deploy contract")
+    _schema = json.loads(_schema_path.read_text(encoding="utf-8"))
+    _contract_action = copy.deepcopy(_schema["action"])
+    _contract_action["internal_action_parameterization"] = (
+        "chunk_relative" if _chunk_relative else "frame_delta"
+    )
+    # 🔴 `chunk_relative` 라는 이름만으로는 anchor-relative 오프셋인지 절대 관절각인지
+    # 갈리지 않는다. 둘은 앵커만큼(실기에서 약 96도) 다르다. 우리 것은 후자다 --
+    # DeltaActions/AbsoluteActions 쌍이 걸리면 출력 변환이 앵커를 되더해 절대각을 낸다.
+    # fixture_2_1_0/case02 는 전자로 만들어져 있어서, 이름만 보고 구현하면 갈린다.
+    _contract_action["joint_target_mode"] = "absolute" if _chunk_relative else "delta_per_frame"
+    _contract_action["action_shape"] = [int(model.action_horizon), 7]
+    # 스키마가 스스로 정한 허용값으로 우리 산출물을 검사한다.
+    _allowed = _schema.get("_allowed_values", {})
+    for _k, _vals in _allowed.items():
+        if "." in _k:
+            _a, _b = _k.split(".", 1)
+            _got = _contract_action.get(_a, {}).get(_b)
+        elif _k == "contract_version":
+            _got = _schema["contract_version"]
+        else:
+            _got = _contract_action.get(_k)
+        if _got is not None and _got not in _vals:
+            _fail(f"contract field {_k}={_got!r} is not in the schema's allowed values {_vals}")
+    _contract_version = _schema["contract_version"]
     manifest |= {
         "source_checkpoint": ckpt.as_posix(),
         "source_params_sha256": src_sha,
@@ -521,15 +566,8 @@ def main(args: Args) -> None:
             "note": "pass raw values; the policy applies norm_stats internally",
         },
         "action": {
-            "shape": [int(model.action_horizon), 7],
-            "semantics": "sequential joint delta, deg/frame",
-            "gripper_index": 6,
-            "gripper_semantics": "absolute, not a delta",
-            "denormalised_on_output": True,
-            "integration": (
-                "anchor q=q_measured at the start of a chunk, accumulate deltas open-loop, "
-                "re-anchor when the next chunk is taken"
-            ),
+            # 2.1.0 계약 본문. 스키마 파일에서 그대로 가져온다 -- 필드 철자가 게이트다.
+            **_contract_action,
             # How many of the 16 get executed before re-inferring is NOT settled for
             # this arm. The E6 runtime consumed the first 8 and re-inferred, which
             # makes the policy refresh 2 Hz while commands still leave at 16 Hz.
@@ -550,6 +588,11 @@ def main(args: Args) -> None:
     ns_dir = out / "assets" / repo_id
     ns_dir.mkdir(parents=True, exist_ok=True)
     shutil.copy2(norm, ns_dir / "norm_stats.json")
+    # `contract_version` 은 실행기가 major 로 게이트하는 자리다. 여기에는 배포 계약(2.1.0)이
+    # 들어가야 하고, 프롬프트 계약(1.2.0)은 자기 이름을 갖는다. 한 이름에 두 계약을 담으면
+    # 어느 쪽을 잰 건지 사후에 못 가른다.
+    manifest["prompt_contract_version"] = manifest.get("contract_version")
+    manifest["contract_version"] = _contract_version
     manifest["norm_stats_path_in_bundle"] = f"assets/{repo_id}/norm_stats.json"
     if contract_note is not None:
         manifest["prompt_contract_override"] = contract_note

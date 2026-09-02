@@ -395,6 +395,21 @@ TIED_PARAMETERS = [
      "paligemma_with_expert.paligemma.lm_head.weight"),
 ]
 
+# Parameters the model creates but the checkpoint has never contained, and which are
+# shipped anyway so the deployed tensor set stays identical to the bundle the Jetson
+# side has already validated. Each entry must say why a randomly initialised tensor is
+# harmless here -- "it is unused" has to be checked, not assumed. This list is not a
+# place to put a key in order to make a conversion pass.
+UNSOURCED_BY_DESIGN = [
+    ("paligemma_with_expert.gemma_expert.lm_head.weight",
+     "the action expert has no embedder in the JAX checkpoint (no `embedder_1`) and no "
+     "tie to one, so this tensor has never had a source. lm_head is read only by "
+     "GemmaForCausalLM.forward (modeling_gemma.py:694) to turn hidden states into token "
+     "logits -- a path pi0 never enters, since actions leave through the action heads "
+     "(pi0_pytorch.py references lm_head zero times). Shipped for parity with "
+     "e7_bundle_m2p_20260826, which already carries it randomly initialised."),
+]
+
 
 def extract_contract_params(flat_params: dict, *, require: bool) -> dict[str, torch.Tensor]:
     """Carry `camera_role` and `query_grounding` across, or refuse to build a bundle."""
@@ -563,12 +578,19 @@ def convert_pi0_checkpoint_with_lora_merge(
     #
     # The one legitimate absence is a tied pair: safetensors stores tied tensors once, so
     # the second name is genuinely not in the file and is filled by the tie.
+    model_params = dict(pi0_model.named_parameters())
+    # The pair is (stored, filled_by_tie): safetensors writes a tied tensor once, under
+    # the first name, so the SECOND name is the one genuinely absent from the file and
+    # the one the exemption belongs to -- and only once the first has a source. Read the
+    # other way round it exempts a key that was never missing, which is what this did
+    # until 2026-09-01; the guard had therefore never once passed on an E7 checkpoint.
     tied_ok = {
-        name
-        for name, other in TIED_PARAMETERS
-        if all(k in all_params or k in dict(pi0_model.named_parameters()) for k in (other,))
+        filled
+        for stored, filled in TIED_PARAMETERS
+        if stored in all_params or stored in model_params
     }
-    unsourced = [k for k in missing if k not in tied_ok]
+    by_design = dict(UNSOURCED_BY_DESIGN)
+    unsourced = [k for k in missing if k not in tied_ok and k not in by_design]
     if unsourced:
         raise RuntimeError(
             f"{len(unsourced)} model parameters have no source in the checkpoint and would "
@@ -576,8 +598,15 @@ def convert_pi0_checkpoint_with_lora_merge(
             f"Either the module was added without extending CCW_CONTRACT, or the checkpoint "
             f"predates it. Do not silence this -- it is how M2' nearly shipped as M0."
         )
+    # Say it out loud every time. The reason this is tolerable is an argument about the
+    # forward path, and an argument can stop being true; a silent pass would let it.
+    shipped_unsourced = sorted(k for k in missing if k in by_design)
+    for k in shipped_unsourced:
+        n = model_params[k].numel() if k in model_params else 0
+        print(f"UNSOURCED BY DESIGN: {k} ({n:,} params) ships randomly initialised -- {by_design[k]}")
     if missing:
-        print(f"missing keys ({len(missing)}, all tied): {missing}")
+        print(f"missing keys ({len(missing)}): tied={sorted(tied_ok & set(missing))} "
+              f"unsourced_by_design={shipped_unsourced}")
 
     if precision == "float32":
         pi0_model = pi0_model.to(torch.float32)
@@ -596,6 +625,7 @@ def convert_pi0_checkpoint_with_lora_merge(
         "lora_fold_rule": ("adapter kept in the graph" if attn_vec_runtime else
                            "equation-derived: dW = einsum(a_rhs, b_rhs minus O -> rhs; A, sum_O B)"),
         "converter": "examples/convert_jax_to_pytorch_lora_merged.py",
+        "unsourced_by_design": ",".join(shipped_unsourced),
     }
     safetensors.torch.save_model(
         pi0_model, os.path.join(output_path, "model.safetensors"), metadata=weight_metadata)
@@ -635,6 +665,7 @@ def convert_pi0_checkpoint_with_lora_merge(
         if model_config.action_expert_lora_layer_range else None,
         "precision": precision,
         "lora_merged": True,
+        "unsourced_by_design": shipped_unsourced,
     }
     with open(os.path.join(output_path, "config.json"), "w") as f:
         json.dump(config_dict, f, indent=2)
