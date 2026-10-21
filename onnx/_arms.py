@@ -113,16 +113,25 @@ ARMS = {
     #   · `attn_vec_einsum_1/lora_a` 가 있어 build_control_arm 으로 🔴눈금을 만들 수 있다
     # v57/v58(expert full)은 위 셋이 전부 성립하지 않는다.
     #
-    # ⚠️ runtime·ordinary 번들은 아직 없다. JAX 19999 에서 재생성해야 한다 (각 ~7 GB).
-    #    그때까지 `measure_reproduction.py` 는 돌리지 말 것 — runtime_bundle=None 을 가드하지 않는다.
+    # 세 팔 전부 있다 (2026-10-21 에 runtime·ordinary 를 JAX 19999 에서 생성). 전부 bf16 ·
+    # `--no-contract` — derived 가 그 조건으로 뽑힌 legacy 번들이라, 맞추지 않으면
+    # runtime→derived 칸에서 정밀도와 fold 규칙이 **같이** 바뀌어 귀속이 깨진다.
+    #   runtime   884 텐서  cb5ad890…  attn_vec_merge=runtime      (어댑터 36개가 그래프에 남음)
+    #   derived   848 텐서  aefc105a…  attn_vec_merge=head_summed
+    #   ordinary  848 텐서  0155ff58…  attn_vec_merge=ordinary     🔴 DEFECTIVE
+    # build_control_arm 이 보고한 결함 크기: |ord-der|/|der| = 0.8963 (N=8 이면 1-1/N = 0.875)
     "e6_v51": Arm(
         name="e6_v51",
         config_name="pi05_e6_v51_dsi_valcurve",
         bundle=pathlib.Path(
             "/home/billy/26kp/openpi_upstream_clean/checkpoints/"
             "pi05_e6_v51_dsi_valcurve/e6_dsi_valcurve_v51/19999_pytorch_bundle"),
-        runtime_bundle=None,
-        ordinary_bundle=None,
+        runtime_bundle=pathlib.Path(
+            "/home/billy/26kp/openpi_upstream_clean/checkpoints/"
+            "pi05_e6_v51_dsi_valcurve/e6_dsi_valcurve_v51/19999_pytorch_runtime"),
+        ordinary_bundle=pathlib.Path(
+            "/home/billy/26kp/openpi_upstream_clean/checkpoints/"
+            "pi05_e6_v51_dsi_valcurve/e6_dsi_valcurve_v51/19999_pytorch_ordinary"),
         dataset=pathlib.Path("/home/billy/.cache/huggingface/lerobot/"
                              "Kyle-Riss/dobot_e6_pick_place_orange_v16"),
         label_image=False,                                # 세 번째 슬롯은 zeros + mask False
@@ -140,6 +149,8 @@ ARMS["e6_ordinary"] = dataclasses.replace(
     ARMS["e6"], name="e6_ordinary", bundle=ARMS["e6"].ordinary_bundle)
 ARMS["e7_ordinary"] = dataclasses.replace(
     ARMS["e7"], name="e7_ordinary", bundle=ARMS["e7"].ordinary_bundle)
+ARMS["e6_v51_ordinary"] = dataclasses.replace(
+    ARMS["e6_v51"], name="e6_v51_ordinary", bundle=ARMS["e6_v51"].ordinary_bundle)
 
 # runtime 팔의 ONNX. 어댑터가 그래프에 남아 있어 **연산이 더 많다** — 애초에 export 가 되는지
 # 자체가 질문이다. 되면 실기의 "변환 전" 팔이 성립하고, 안 되면 실기 비교는
@@ -148,12 +159,30 @@ ARMS["e6_runtime"] = dataclasses.replace(
     ARMS["e6"], name="e6_runtime", bundle=ARMS["e6"].runtime_bundle, runtime_adapter=True)
 ARMS["e7_runtime"] = dataclasses.replace(
     ARMS["e7"], name="e7_runtime", bundle=ARMS["e7"].runtime_bundle, runtime_adapter=True)
+ARMS["e6_v51_runtime"] = dataclasses.replace(
+    ARMS["e6_v51"], name="e6_v51_runtime", bundle=ARMS["e6_v51"].runtime_bundle,
+    runtime_adapter=True)
 
 # 엔진 위치. 외장으로 옮겼을 때를 위해 환경변수로 덮어쓸 수 있다.
 ONNX_ROOT = pathlib.Path(os.environ.get("ONNX_ROOT", "/home/billy/26kp/onnx"))
 
 
 def get(name):
+    """arm 을 고르고 **번들이 실제로 있는지 그 자리에서 확인한다.**
+
+    이 표가 유일한 출처라고 적어놓고도, 번들이 외장으로 옮겨가면 표는 없는 경로를
+    가리킨 채 조용히 남는다 (`e6`/`e6_ordinary`/`e6_runtime` 이 2026-10-21 현재 그렇다 —
+    `e6_dsi_bundles_20261016/` 로 외장에 있다). 그 상태로 스크립트를 돌리면 적재 단계의
+    먼 곳에서 다른 이유처럼 터진다. 여기서 끊는 게 싸다.
+    """
     if name not in ARMS:
         raise SystemExit(f"알 수 없는 arm {name!r} — 가능한 값 {sorted(ARMS)}")
-    return ARMS[name]
+    arm = ARMS[name]
+    if arm.bundle is None:
+        raise SystemExit(f"arm {name!r} 에 번들 경로가 없다 (runtime/ordinary 가 아직 미생성)")
+    if not arm.bundle.is_dir():
+        raise SystemExit(
+            f"arm {name!r} 의 번들이 없다: {arm.bundle}\n"
+            "   외장으로 옮겼다면 디스크를 붙이고, 아니면 JAX 체크포인트에서 재생성할 것."
+        )
+    return arm
