@@ -121,7 +121,8 @@ def fold_delta(eqn: str, A: np.ndarray, B: np.ndarray, scaling: float = 1.0,
     return scaling * np.einsum(f"{lead}{rhs_a},{lead}{keep}->{lead}{rhs}", A, B)
 
 
-def assert_merge_parity(flat_params: dict, scaling: float = 1.0, tol: float = 1e-5) -> None:
+def assert_merge_parity(flat_params: dict, scaling: float = 1.0, tol: float = 1e-5,
+                        expert_has_lora: bool = True) -> None:
     """Refuse to write a bundle whose merged weights do not reproduce the adapters.
 
     The failure this exists for is silent: a wrongly folded weight has the same key, the
@@ -182,8 +183,25 @@ def assert_merge_parity(flat_params: dict, scaling: float = 1.0, tol: float = 1e
         tag = "standard" if not orphan else f"orphan={sorted(orphan)}"
         print(f"  [ok] {name.split('/')[-1]:<20s} {eqn:<18s} {tag:<16s} rel<={worst:.2e}")
     if not checked:
-        raise RuntimeError("No LoRA adapters found -- refusing to write a bundle that "
-                           "would silently be the base model.")
+        # ``ADAPTER_EQNS`` lists the action expert's adapters only, so a checkpoint whose
+        # expert was fully fine-tuned has nothing here to verify -- and that is not the
+        # failure this gate was built for. The failure was a bundle that ships the base
+        # model because the adapters were never applied; an expert-full checkpoint carries
+        # its training in the base weights themselves, which are copied verbatim.
+        #
+        # Vision LoRA is still required. Without it nothing in this checkpoint was adapted
+        # and the original refusal stands.
+        if expert_has_lora:
+            raise RuntimeError("No LoRA adapters found -- refusing to write a bundle that "
+                               "would silently be the base model.")
+        if not any("img" in k and "lora" in k for k in flat_params):
+            raise RuntimeError(
+                "No adapters of any kind found -- neither action-expert LoRA (the config "
+                "says the expert is fully fine-tuned) nor vision LoRA. Nothing in this "
+                "checkpoint was adapted, so the bundle would be the base model.")
+        print("  no expert adapters to verify -- the expert is fully fine-tuned and its "
+              "base weights are copied as trained. Vision LoRA present.")
+        return
     print(f"  {checked} adapters verified, worst relative error {worst:.2e}")
 
 
@@ -458,6 +476,7 @@ def slice_initial_orbax_checkpoint_with_lora(
     restore_precision: str | None = None,
     vision_lora_layer_range: tuple[int, int] | None = None,
     attn_vec_runtime: bool = False,
+    expert_has_lora: bool = True,
 ):
     params = openpi.models.model.restore_params(
         f"{checkpoint_dir}/params/", restore_type=np.ndarray, dtype=restore_precision
@@ -467,7 +486,7 @@ def slice_initial_orbax_checkpoint_with_lora(
     # Before anything is folded, while both forms are still present: refuse to continue
     # if a merged weight would not reproduce its adapter. This is the check whose absence
     # let a wrongly folded attn_vec ship and reach the robot.
-    assert_merge_parity(paligemma_flat, scaling=LORA_SCALING)
+    assert_merge_parity(paligemma_flat, scaling=LORA_SCALING, expert_has_lora=expert_has_lora)
     attn_vec_lora_pt_params = {}
     if attn_vec_runtime:
         attn_vec_lora_pt_params = extract_attn_vec_lora_per_layer(paligemma_flat)
@@ -498,7 +517,19 @@ def convert_pi0_checkpoint_with_lora_merge(
     model_config: openpi.models.pi0_config.Pi0Config,
     config_name: str = "",
     attn_vec_runtime: bool = False,
+    no_contract: bool = False,
 ):
+    """``no_contract`` builds a **legacy** bundle from a checkpoint that predates
+    ``camera_role`` / ``query_grounding``.
+
+    The escape hatch the refusal message has always named. It was described but never
+    wired: ``main`` had no such flag and ``_legacy_bundle`` was read in one place and
+    set in none, so the only documented way past the gate did not exist (2026-10-02).
+
+    🔴 Use it only when the checkpoint **genuinely** predates the modules. It does not
+    make the bundle contract-complete -- it records that the contract was waived, in the
+    weight file itself, so the claim cannot be separated from the thing it describes.
+    """
     print(f"=== Convert (LoRA-merged): {checkpoint_dir}  ->  {output_path} ===")
     # The adapter tensors are only saved if the model actually has the branch to hold
     # them. Built from a config with attn_vec_lora_runtime=False they load as
@@ -514,6 +545,7 @@ def convert_pi0_checkpoint_with_lora_merge(
         restore_precision="float32",
         vision_lora_layer_range=getattr(model_config, "vision_lora_layer_range", None),
         attn_vec_runtime=attn_vec_runtime,
+        expert_has_lora="lora" in model_config.action_expert_variant,
     )
 
     if model_config.pi05:
@@ -556,10 +588,16 @@ def convert_pi0_checkpoint_with_lora_merge(
     pi0_model = openpi.models_pytorch.pi0_pytorch.PI0Pytorch(model_config)
     vision_lora_pt_params = initial_params.get("vision_lora_pt_params", {})
     attn_vec_lora_pt_params = initial_params.get("attn_vec_lora_pt_params", {})
+    _require_contract = not (no_contract or getattr(model_config, "_legacy_bundle", False))
     contract_params = extract_contract_params(
-        initial_params.get("flat_params", {}), require=not getattr(model_config, "_legacy_bundle", False)
+        initial_params.get("flat_params", {}), require=_require_contract
     )
-    assert_contract_complete(pi0_model.state_dict(), contract_params)
+    if _require_contract:
+        assert_contract_complete(pi0_model.state_dict(), contract_params)
+    else:
+        print("DEPLOYMENT CONTRACT v1 WAIVED (--no-contract): building a legacy bundle. "
+              f"carried {len(contract_params)} of the contract tensors; the rest are absent "
+              "from the checkpoint and the bundle is labelled accordingly.")
     all_params = {**paligemma_params, **gemma_params, **projection_params,
                   **vision_lora_pt_params, **attn_vec_lora_pt_params, **contract_params}
     missing, unexpected = pi0_model.load_state_dict(all_params, strict=False)
@@ -620,12 +658,36 @@ def convert_pi0_checkpoint_with_lora_merge(
     # asserts "merged" travels next to the weights and can disagree with them -- that is
     # how a runtime bundle shipped claiming `bundle_format: pytorch_lora_merged`. The
     # claim belongs where it cannot be separated from the thing it describes.
+    # An expert that was fully fine-tuned has no adapter at `attn_vec_einsum_1`, so there
+    # is no fold to declare. Saying "head_summed" there would be a false claim about a
+    # step that never ran, and the serving gate reads this field to decide which bundle it
+    # holds. The 1/N defect cannot occur in such a bundle -- there is no orphan head axis
+    # to sum over -- and the declaration should say that rather than imply a fold.
+    _expert_lora = "lora" in model_config.action_expert_variant
     weight_metadata = {
-        "attn_vec_merge": "runtime" if attn_vec_runtime else "head_summed",
-        "lora_fold_rule": ("adapter kept in the graph" if attn_vec_runtime else
-                           "equation-derived: dW = einsum(a_rhs, b_rhs minus O -> rhs; A, sum_O B)"),
+        "attn_vec_merge": ("runtime" if attn_vec_runtime else "head_summed") if _expert_lora
+                          else "n/a: expert fully fine-tuned, no adapter to fold",
+        "expert_adaptation": "lora" if _expert_lora else "full",
+        "lora_fold_rule": (("adapter kept in the graph" if attn_vec_runtime else
+                            "equation-derived: dW = einsum(a_rhs, b_rhs minus O -> rhs; A, sum_O B)")
+                           if _expert_lora else
+                           "n/a: no action-expert adapter in this checkpoint"),
         "converter": "examples/convert_jax_to_pytorch_lora_merged.py",
         "unsourced_by_design": ",".join(shipped_unsourced),
+        "deployment_contract_v1": ("satisfied" if _require_contract else
+                                   "WAIVED --no-contract: legacy checkpoint predating "
+                                   "camera_role / query_grounding"),
+        # Whether the prompt carries the arm's joint angles as discrete tokens. This is a
+        # property of the trained weights -- a pi05 checkpoint trained with it on has never
+        # seen a prompt without the `State: ...;` clause -- so it belongs next to them and
+        # not only in the TrainConfig the bundle names.
+        #
+        # 2026-10-17, Jetson: 27 rollouts of the v51 bundle ran under
+        # `--policy.config pi05_e6_v51_nodsi`, typed by hand, which resolved to a config
+        # with the flag off. The weights were trained with it on. Nothing in the bundle
+        # could object, because the bundle declared `max_token_len: 200` but never what
+        # fills those tokens. The declaration was half a declaration.
+        "discrete_state_input": str(bool(model_config.discrete_state_input)),
     }
     safetensors.torch.save_model(
         pi0_model, os.path.join(output_path, "model.safetensors"), metadata=weight_metadata)
@@ -653,9 +715,16 @@ def convert_pi0_checkpoint_with_lora_merge(
         "action_dim": model_config.action_dim,
         "action_horizon": model_config.action_horizon,
         "max_token_len": model_config.max_token_len,
+        # Paired with max_token_len: that field says how long the prompt may be, this one
+        # says whether the joint angles are in it. A serving side that reads one without
+        # the other can open the right-sized window onto the wrong contract.
+        "discrete_state_input": model_config.discrete_state_input,
         "pi05": model_config.pi05,
         "paligemma_variant": model_config.paligemma_variant,
         "action_expert_variant": model_config.action_expert_variant,
+        # Derived from the variant above, spelled out so a reader does not have to know
+        # that "_lora" in the name is what distinguishes the two adaptation strategies.
+        "expert_adaptation": "lora" if "lora" in model_config.action_expert_variant else "full",
         "image_keys": list(model_config.image_keys),
         "vision_lora_rank": model_config.vision_lora_rank,
         "vision_lora_alpha": model_config.vision_lora_alpha,
@@ -679,6 +748,7 @@ def main(
     output_path: str,
     precision: Literal["float32", "bfloat16", "float16"] = "bfloat16",
     attn_vec_runtime: bool = False,
+    no_contract: bool = False,
 ):
     """attn_vec_runtime keeps the head-coupled adapter as a runtime branch. Off by
     default: the corrected fold is exact (1.9e-15), so the bundle needs no extra
@@ -687,7 +757,8 @@ def main(
     if not isinstance(model_config, openpi.models.pi0_config.Pi0Config):
         raise ValueError(f"Config {config_name} is not a Pi0Config")
     convert_pi0_checkpoint_with_lora_merge(checkpoint_dir, precision, output_path, model_config,
-                                          config_name, attn_vec_runtime=attn_vec_runtime)
+                                          config_name, attn_vec_runtime=attn_vec_runtime,
+                                          no_contract=no_contract)
 
 
 if __name__ == "__main__":
