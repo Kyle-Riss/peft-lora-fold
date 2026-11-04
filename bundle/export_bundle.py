@@ -619,12 +619,47 @@ def main(args: Args) -> None:
         }
         print(f"    OK   guidance              CAG omega={cag['guidance_scale']:g}, "
               f"neutral lengths equal for {len(cag['neutral_token_lengths'])} categories")
+    # Which of the declared task strings the policy actually saw frames for.
+    #
+    # `tasks.jsonl` is the DECLARED vocabulary, not the observed one: the converter
+    # registers every phase string its renderer produces for a category present in the
+    # batch, whether or not a frame carries it. Measured 2026-11-05 on a corpus trimmed
+    # at `insert_done`: 19 strings declared, "retract from the shelf" behind zero frames.
+    # So a deployment gate comparing len(tasks.jsonl) passes while the policy has never
+    # seen the string, and the weight fingerprint cannot see the difference either --
+    # the strings are not in the weights. This block is what the gate has to read.
+    tfc_path = meta_dir / "task_frame_counts.json"
+    if tfc_path.is_file():
+        _tfc = json.loads(tfc_path.read_text(encoding="utf-8"))
+        manifest["task_frames"] = {
+            "declared": _tfc["declared"],
+            "with_frames": _tfc["with_frames"],
+            "untrained": _tfc["empty"],
+        }
+        if _tfc["empty"]:
+            print(f"    WARN task_frames           {_tfc['with_frames']}/{_tfc['declared']} "
+                  f"trained; {len(_tfc['empty'])} string(s) have NO training frames:")
+            for t in _tfc["empty"]:
+                print(f"           {t!r}")
+            print("         Shipped in tasks.jsonl and inside the contract hash, so a count\n"
+                  "         gate passes. The executor must refuse to call the policy in a\n"
+                  "         phase that renders one of these -- it is out-of-distribution input.")
+        else:
+            print(f"    OK   task_frames           {_tfc['with_frames']}/{_tfc['declared']} "
+                  f"declared strings have training frames")
+    else:
+        manifest["task_frames"] = None
+        print(f"    WARN task_frames           absent at {tfc_path}")
+        print("         This dataset predates the sidecar. The bundle cannot tell the\n"
+              "         executor which task strings were actually trained, so the only\n"
+              "         available gate is the string COUNT -- which a zero-frame string\n"
+              "         passes. Reconvert to emit meta/task_frame_counts.json.")
     manifest["bundle_entries"] = ["model.safetensors", "config.json",
                                   f"assets/{repo_id}/norm_stats.json", "manifest.json"]
     (out / "manifest.json").write_text(
         json.dumps(manifest, indent=2, ensure_ascii=False), encoding="utf-8"
     )
-    for extra in ("e7_context.json", "tasks.jsonl"):
+    for extra in ("e7_context.json", "tasks.jsonl", "task_frame_counts.json"):
         if (meta_dir / extra).is_file():
             shutil.copy2(meta_dir / extra, out / extra)
 
