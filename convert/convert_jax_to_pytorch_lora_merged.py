@@ -429,12 +429,24 @@ UNSOURCED_BY_DESIGN = [
 ]
 
 
-def extract_contract_params(flat_params: dict, *, require: bool) -> dict[str, torch.Tensor]:
-    """Carry `camera_role` and `query_grounding` across, or refuse to build a bundle."""
+def extract_contract_params(
+    flat_params: dict, *, require: bool, qg_required: bool = True
+) -> dict[str, torch.Tensor]:
+    """Carry `camera_role` and `query_grounding` across, or refuse to build a bundle.
+
+    ``qg_required`` comes from the config being deployed, not from a flag. The
+    MCP-era configs (`pi05_e7_mcp_nov` and after) set ``query_grounding=False``:
+    the module is never built, never runs, and the checkpoint cannot contain its
+    tensors. Demanding them there is a category error rather than a safety check,
+    and answering it with ``--no-contract`` would waive the `camera_role` half too
+    -- that half IS load-bearing for these configs (``camera_role_embed=True``).
+    So the qg half is gated on the config and the rest stays mandatory.
+    """
     out, missing = {}, []
     for src, dst, rule, required in CCW_CONTRACT:
+        need = required and (qg_required or not src.startswith("query_grounding/"))
         if src not in flat_params:
-            if required and require:
+            if need and require:
                 missing.append(src)
             continue
         v = np.asarray(flat_params[src])
@@ -455,11 +467,13 @@ def extract_contract_params(flat_params: dict, *, require: bool) -> dict[str, to
     return out
 
 
-def assert_contract_complete(model_sd: dict, produced: dict) -> None:
+def assert_contract_complete(model_sd: dict, produced: dict, *, qg_required: bool = True) -> None:
     """Every required destination key must exist in the model and have the right shape."""
     bad = []
     for _src, dst, _rule, required in CCW_CONTRACT:
         if not required:
+            continue
+        if not qg_required and _src.startswith("query_grounding/"):
             continue
         if dst not in produced:
             bad.append(f"{dst}: not produced by the converter")
@@ -589,11 +603,19 @@ def convert_pi0_checkpoint_with_lora_merge(
     vision_lora_pt_params = initial_params.get("vision_lora_pt_params", {})
     attn_vec_lora_pt_params = initial_params.get("attn_vec_lora_pt_params", {})
     _require_contract = not (no_contract or getattr(model_config, "_legacy_bundle", False))
+    # Read from the config, printed either way: a bundle whose qg half was not
+    # required has to say so, or the next reader cannot tell this case apart from
+    # a checkpoint that lost its tensors.
+    _qg_required = bool(getattr(model_config, "query_grounding", False))
+    print(f"DEPLOYMENT CONTRACT v1: camera_role required · query_grounding "
+          f"{'required' if _qg_required else 'not applicable (query_grounding=False)'}")
     contract_params = extract_contract_params(
-        initial_params.get("flat_params", {}), require=_require_contract
+        initial_params.get("flat_params", {}), require=_require_contract,
+        qg_required=_qg_required,
     )
     if _require_contract:
-        assert_contract_complete(pi0_model.state_dict(), contract_params)
+        assert_contract_complete(pi0_model.state_dict(), contract_params,
+                                 qg_required=_qg_required)
     else:
         print("DEPLOYMENT CONTRACT v1 WAIVED (--no-contract): building a legacy bundle. "
               f"carried {len(contract_params)} of the contract tensors; the rest are absent "

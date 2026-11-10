@@ -98,7 +98,7 @@ class Args:
 _DESTINATION_NAMING_STYLES = ("destination", "both")
 
 
-def _tensor_contract(weights: Path) -> dict:
+def _tensor_contract(weights: Path, *, qg_required: bool = True) -> dict:
     """Read the M2' tensors out of the weights and record what is actually there.
 
     The manifest names a checkpoint and a config; both are claims. This is not -- it is
@@ -113,8 +113,15 @@ def _tensor_contract(weights: Path) -> dict:
         header_len = struct.unpack("<Q", fh.read(8))[0]
         header = json.loads(fh.read(header_len))
 
+    # `qg_required` comes from the config being exported, not from a flag. The MCP-era
+    # configs set `query_grounding=False`: the adapter is never built, so the checkpoint
+    # cannot contain it and no guidance ships with the bundle (`--cag-omega` unset, so
+    # there is no `cag_config.json`). The failure this check exists to catch -- a bundle
+    # that lost the adapter while still shipping guidance that assumes it -- cannot
+    # occur there. `camera_role` stays required in both cases.
     required = {
         "camera_role": "camera_role",
+    } | ({} if not qg_required else {
         "qg.w_q.weight": "query_grounding/w_q/kernel",
         "qg.w_q.bias": "query_grounding/w_q/bias",
         "qg.w_z.weight": "query_grounding/w_z/kernel",
@@ -124,7 +131,7 @@ def _tensor_contract(weights: Path) -> dict:
         "qg_gamma": "query_grounding/gamma",
         "qg.ln.weight": "query_grounding/ln/scale",
         "qg.ln.bias": "query_grounding/ln/bias",
-    }
+    })
     absent = [k for k in required if k not in header]
     if absent:
         _fail(
@@ -133,7 +140,10 @@ def _tensor_contract(weights: Path) -> dict:
             f"dropped them. Shipping it would deploy the baseline under this bundle's name."
         )
     return {
-        "required_inference_modules": ["camera_role", "query_grounding"],
+        "required_inference_modules": (["camera_role", "query_grounding"] if qg_required
+                                       else ["camera_role"]),
+        "query_grounding": ("required" if qg_required
+                            else "not applicable -- config sets query_grounding=False"),
         # `_grounding_loss` is the only reader of these and it runs solely during training.
         "training_only_not_shipped": ["query_grounding/p_q", "query_grounding/p_v"],
         "tensors": [
@@ -597,9 +607,13 @@ def main(args: Args) -> None:
     if contract_note is not None:
         manifest["prompt_contract_override"] = contract_note
     if not args.no_params:
-        manifest["tensor_contract"] = _tensor_contract(torch_dir / "model.safetensors")
-        print(f"    OK   tensor contract       "
-              f"{len(manifest['tensor_contract']['tensors'])}/10 grounding tensors present")
+        _qg_required = bool(getattr(model, "query_grounding", False))
+        manifest["tensor_contract"] = _tensor_contract(
+            torch_dir / "model.safetensors", qg_required=_qg_required)
+        _n = len(manifest["tensor_contract"]["tensors"])
+        print(f"    OK   tensor contract       {_n}/{10 if _qg_required else 1} required "
+              f"tensors present"
+              + ("" if _qg_required else "  (query_grounding=False — qg not applicable)"))
     manifest["train_config"] = args.config_name
     # The earlier hand-built manifest called the whole 984 "prefix_tokens". It is not --
     # 968 is the prefix and the remaining 16 are the action suffix. Name both.
@@ -684,21 +698,46 @@ def main(args: Args) -> None:
     # a reader. The slot assignment is the one that fails silently: base/left_wrist/
     # right_wrist are positional names, the third is the label camera, and a tree that
     # orders them differently serves a working model perfectly wrong inputs.
-    print("\n  contract:")
-    for label, got, want in (
-        ("image slots", tuple(model.image_keys), _E7_SLOTS),
-        ("label slot is 3rd", model.image_keys[2] if len(model.image_keys) > 2 else None,
-         "right_wrist_0_rgb"),
-        ("discrete_state_input", bool(model.discrete_state_input), True),
-        ("max_token_len", int(model.max_token_len), 200),
-        ("action_dim", int(model.action_dim), 32),
-        ("action_horizon", int(model.action_horizon), 16),
+    #
+    # The expectations are read from the contract this checkpoint TRAINED under -- the
+    # dataset's `prompt_contract.json`, already loaded above as `shipped` -- not from
+    # constants. They used to be the August deployment's values: three image slots with
+    # the label camera third, sequence length 984, phase style "category". The MCP-era
+    # configs are two-slot by design (at the insertion frame the label view contains no
+    # arm and no gripper, so it costs 256 tokens to show the policy a word it has already
+    # been told -- see `pi05_e7_mcp_nov` in config.py), their sequence is 728, and their
+    # phase style is "destination". Against the old constants every bundle of this
+    # generation is refused, and the refusal says nothing true. What must agree is the
+    # bundle and its own contract, which is what these rows assert; the hardcoded
+    # 3-slot ordering check is kept, but only where three slots are actually declared.
+    _shipped_slots = tuple(shipped.get("image_keys") or _E7_SLOTS)
+    _shipped_tok = shipped.get("tokenizer") or {}
+    _rows = [
+        ("image slots", tuple(model.image_keys), _shipped_slots),
+        ("discrete_state_input", bool(model.discrete_state_input),
+         bool(_shipped_tok.get("discrete_state_input", True))),
+        ("max_token_len", int(model.max_token_len),
+         int(_shipped_tok.get("max_token_len", 200))),
+        ("action_dim", int(model.action_dim), int(shipped.get("action_dim") or 32)),
+        ("action_horizon", int(model.action_horizon),
+         int(shipped.get("action_horizon") or 16)),
         ("sequence length", 256 * len(model.image_keys) + int(model.max_token_len)
-         + int(model.action_horizon), 984),
-        ("phase style", shipped_phase_style, "category"),
+         + int(model.action_horizon),
+         int(shipped.get("total_sequence_length")
+             or (256 * len(_shipped_slots) + int(_shipped_tok.get("max_token_len", 200))
+                 + int(shipped.get("action_horizon") or 16)))),
+        ("phase style", shipped_phase_style, shipped.get("phase_style") or "category"),
         ("norm_stats keys", tuple(sorted(json.loads(
             (ns_dir / "norm_stats.json").read_text())["norm_stats"])), ("actions", "state")),
-    ):
+    ]
+    if len(_shipped_slots) > 2:
+        # Positional names: a tree that orders them differently serves a working model
+        # perfectly wrong inputs. Only meaningful when a third slot exists.
+        _rows.insert(1, ("label slot is 3rd",
+                         model.image_keys[2] if len(model.image_keys) > 2 else None,
+                         "right_wrist_0_rgb"))
+    print("\n  contract:")
+    for label, got, want in _rows:
         ok = got == want
         print(f"    {'OK  ' if ok else 'FAIL'} {label:<22} {got}")
         if not ok:
