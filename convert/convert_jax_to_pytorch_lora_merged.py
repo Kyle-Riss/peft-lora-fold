@@ -63,7 +63,7 @@ def _detect_suffix(flat_params: dict) -> str:
 # writing that axis as `G` states what the storage layout already implies -- the gates
 # are independent -- and lets the same machinery cover them.
 # 🔴 2026-11-23. 여기 적힌 것은 **액션 expert(`_1`)뿐이었다.** `paligemma_variant=
-# "gemma_2b_lora"` 를 처음 켠 팔(`pi05_e7_e2e_cat_pfx_sd`)은 **프리픽스에도** LoRA 가
+# "gemma_2b_lora"` 를 처음 켠 팔(`pi05_xarm6_baseline`)은 **프리픽스에도** LoRA 가
 # 붙는데, 그 자리가 목록에 없으면 merged 변환기가 건너뛰고 기본 변환기가 `w` 만 복사한다
 # -- 즉 **1/N 로 열화되는 게 아니라 어댑터가 통째로 사라진다.** 텐서 수·strict 로드·
 # merge 메타가 전부 통과하므로 조용하다. 젯슨이 export 전에 물어봐서 잡혔다(그쪽 §1~2).
@@ -479,7 +479,7 @@ UNSOURCED_BY_DESIGN = [
      "GemmaForCausalLM.forward (modeling_gemma.py:694) to turn hidden states into token "
      "logits -- a path pi0 never enters, since actions leave through the action heads "
      "(pi0_pytorch.py references lm_head zero times). Shipped for parity with "
-     "e7_bundle_m2p_20260826, which already carries it randomly initialised."),
+     "xarm6_bundle_m2p_20260826, which already carries it randomly initialised."),
 ]
 
 
@@ -489,7 +489,7 @@ def extract_contract_params(
     """Carry `camera_role` and `query_grounding` across, or refuse to build a bundle.
 
     ``qg_required`` comes from the config being deployed, not from a flag. The
-    MCP-era configs (`pi05_e7_mcp_nov` and after) set ``query_grounding=False``:
+    MCP-era configs (`pi05_xarm6_planner_nov` and after) set ``query_grounding=False``:
     the module is never built, never runs, and the checkpoint cannot contain its
     tensors. Demanding them there is a category error rather than a safety check,
     and answering it with ``--no-contract`` would waive the `camera_role` half too
@@ -753,7 +753,7 @@ def convert_pi0_checkpoint_with_lora_merge(
         # 호환을 위해 그 필드는 두고, 아래를 **추가**한다. 서빙 게이트가 읽는 쪽을 넓히면
         # 프리픽스가 틀리게 접힌 번들도 거부할 수 있다.
         "attn_vec_merge_sites": json.dumps(MERGED_SITES, sort_keys=True),
-        "converter": "examples/convert_jax_to_pytorch_lora_merged.py",
+        "converter": "convert/convert_jax_to_pytorch_lora_merged.py",
         "unsourced_by_design": ",".join(shipped_unsourced),
         "deployment_contract_v1": ("satisfied" if _require_contract else
                                    "WAIVED --no-contract: legacy checkpoint predating "

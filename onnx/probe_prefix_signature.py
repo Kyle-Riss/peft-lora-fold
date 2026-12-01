@@ -4,8 +4,8 @@ import openpi.training.config as _config
 import openpi.policies.policy_config as _policy_config
 import openpi.models.model as _model
 
-BUNDLE = pathlib.Path("/home/billy/26kp/e7_bundle_v1_merged")   # derived fold
-cfg = _config.get_config("pi05_e7_grounded_lora")
+BUNDLE = pathlib.Path("/home/billy/26kp/xarm6_bundle_v1_merged")   # derived fold
+cfg = _config.get_config("pi05_xarm6_grounded_lora")
 cfg = dataclasses.replace(cfg, model=dataclasses.replace(
     cfg.model, attn_vec_lora_runtime=False, pytorch_compile_mode=None))
 policy = _policy_config.create_trained_policy(cfg, BUNDLE)

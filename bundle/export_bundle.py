@@ -22,9 +22,9 @@ parts disagree. The result is exactly four files:
 
 There is no ``params/`` and no ``tokenizer_config/`` in this format.
 
-    uv run examples/e7/export_bundle.py \
-        --config-name pi05_e7_v1_lora --exp-name e7_v1 --step 19999 \
-        --out /path/to/e7_bundle_v1
+    uv run bundle/export_bundle.py \
+        --config-name pi05_xarm6_v1_lora --exp-name xarm6_v1 --step 19999 \
+        --out /path/to/xarm6_bundle_v1
 """
 
 from __future__ import annotations
@@ -38,7 +38,7 @@ import struct
 from pathlib import Path
 
 import tyro
-from e7_prompt import TokenizerSpec, build_manifest, verify_contract
+from scene_text_prompt import TokenizerSpec, build_manifest, verify_contract
 
 from openpi.training import config as _config
 
@@ -175,7 +175,7 @@ def _build_cag_config(phase_style: str, tok: TokenizerSpec, omega: float, meta_d
     inverted the CAG result, and it leaves no trace in any log -- so the lengths are
     measured here rather than asserted.
     """
-    from e7_prompt import templates as _tmpl
+    from scene_text_prompt import templates as _tmpl
 
     from openpi.models import tokenizer as _tok
 
@@ -232,7 +232,7 @@ def _verify_rendered_prompts(meta_dir: Path, phase_style: str, problems: list[st
             f"answer the policy is meant to read off the shelf signs, so a bundle carrying "
             f"it cannot be used for the grounding claim. Export the category family."
         )
-    from e7_prompt import templates as _tmpl
+    from scene_text_prompt import templates as _tmpl
 
     tasks_path = meta_dir / "tasks.jsonl"
     if not tasks_path.is_file():
@@ -304,7 +304,7 @@ def inspect_weights(path: Path, asserted: str | None = None) -> dict:
             f"No o_lora tensors (so not a runtime bundle) and no attn_vec_merge stamp in "
             f"the safetensors metadata (so it predates the stamp, or was folded with the "
             f"ordinary rule). Both look identical from here and only one is correct. "
-            f"Reconvert with examples/convert_jax_to_pytorch_lora_merged.py, or pass "
+            f"Reconvert with convert/convert_jax_to_pytorch_lora_merged.py, or pass "
             f"--assert-merge <state> if you have verified it another way."
         )
 
@@ -377,7 +377,7 @@ def main(args: Args) -> None:
         if not (torch_dir / "model.safetensors").is_file():
             _fail(
                 f"no PyTorch bundle at {torch_dir}. The robot cannot load JAX params.\n"
-                f"    uv run examples/convert_jax_to_pytorch_lora_merged.py \\\n"
+                f"    uv run convert/convert_jax_to_pytorch_lora_merged.py \\\n"
                 f"        --checkpoint-dir {ckpt} --config-name {args.config_name}"
             )
         # A config.json written before the fields below were added leaves the robot
@@ -505,7 +505,7 @@ def main(args: Args) -> None:
             f"config={list(model.image_keys)} — the sequence length changed, reconvert"
         )
 
-    _E7_SLOTS = ("base_0_rgb", "left_wrist_0_rgb", "right_wrist_0_rgb")
+    _XARM6_SLOTS = ("base_0_rgb", "left_wrist_0_rgb", "right_wrist_0_rgb")
     model_precision = "unknown"
     out = args.out
     if out.exists():
@@ -707,7 +707,7 @@ def main(args: Args) -> None:
     (out / "manifest.json").write_text(
         json.dumps(manifest, indent=2, ensure_ascii=False), encoding="utf-8"
     )
-    for extra in ("e7_context.json", "tasks.jsonl", "task_frame_counts.json"):
+    for extra in ("xarm6_context.json", "tasks.jsonl", "task_frame_counts.json"):
         if (meta_dir / extra).is_file():
             shutil.copy2(meta_dir / extra, out / extra)
 
@@ -739,12 +739,12 @@ def main(args: Args) -> None:
     # the label camera third, sequence length 984, phase style "category". The MCP-era
     # configs are two-slot by design (at the insertion frame the label view contains no
     # arm and no gripper, so it costs 256 tokens to show the policy a word it has already
-    # been told -- see `pi05_e7_mcp_nov` in config.py), their sequence is 728, and their
+    # been told -- see `pi05_xarm6_planner_nov` in config.py), their sequence is 728, and their
     # phase style is "destination". Against the old constants every bundle of this
     # generation is refused, and the refusal says nothing true. What must agree is the
     # bundle and its own contract, which is what these rows assert; the hardcoded
     # 3-slot ordering check is kept, but only where three slots are actually declared.
-    _shipped_slots = tuple(shipped.get("image_keys") or _E7_SLOTS)
+    _shipped_slots = tuple(shipped.get("image_keys") or _XARM6_SLOTS)
     _shipped_tok = shipped.get("tokenizer") or {}
     _rows = [
         ("image slots", tuple(model.image_keys), _shipped_slots),
@@ -787,7 +787,7 @@ def main(args: Args) -> None:
     print("\nBundle contents: model.safetensors · config.json · norm_stats.json · manifest.json")
     print("  (no params/ and no tokenizer_config/ — those are not part of this format)")
     print("\nJetson side:")
-    print("  1. install the SAME e7_prompt version (pip install examples/e7/e7_prompt)")
+    print("  1. install the SAME scene_text_prompt version (pip install <training-repo>/examples/xarm6/scene_text_prompt)")
     print("  2. compare the rendered prompt strings against meta/tasks.jsonl, and the")
     print("     plaintext manifest values (rig_layout, tokenizer.discrete_state_input).")
     print("     Do NOT compare prompt_contract_hash across machines: the payloads are")

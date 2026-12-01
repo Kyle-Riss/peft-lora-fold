@@ -8,7 +8,7 @@ will show up here.
 """
 import itertools, sys
 import numpy as np
-sys.path.insert(0, "examples")
+sys.path.insert(0, "convert")
 from convert_jax_to_pytorch_lora_merged import _letters_only, fold_delta
 import openpi.models.lora as lora
 import re

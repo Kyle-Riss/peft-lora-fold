@@ -17,7 +17,7 @@ was fitted to attn_vec, the ones that differ from attn_vec are where it breaks.
 import itertools, re, sys
 import numpy as np
 
-sys.path.insert(0, "examples")
+sys.path.insert(0, "convert")
 from convert_jax_to_pytorch_lora_merged import fold_delta, _letters_only
 import openpi.models.lora as lora
 

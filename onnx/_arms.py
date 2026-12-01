@@ -67,18 +67,18 @@ class Arm:
 ARMS = {
     "e7": Arm(
         name="e7",
-        config_name="pi05_e7_grounded_lora",
-        bundle=pathlib.Path("/home/billy/26kp/e7_bundle_v1_merged"),
-        runtime_bundle=pathlib.Path("/home/billy/26kp/e7_bundle_v1_fixed"),
-        ordinary_bundle=pathlib.Path("/home/billy/26kp/e7_bundle_v1"),
-        dataset=pathlib.Path("/home/billy/.cache/huggingface/lerobot/local/e7_books_v4"),
+        config_name="pi05_xarm6_grounded_lora",
+        bundle=pathlib.Path("/home/billy/26kp/xarm6_bundle_v1_merged"),
+        runtime_bundle=pathlib.Path("/home/billy/26kp/xarm6_bundle_v1_fixed"),
+        ordinary_bundle=pathlib.Path("/home/billy/26kp/xarm6_bundle_v1"),
+        dataset=pathlib.Path("/home/billy/.cache/huggingface/lerobot/local/xarm6_books_v4"),
         label_image=True,
         prompt="carry the science book to the appropriate shelf",
         alt_prompt="retract from the shelf",
         alt_prompt2="carry the liberal arts book to the appropriate shelf",
     ),
     # ⚠️ E6 는 `pi05_e6_v23_dsi` 다 — discrete_state_input 을 E7 과 맞춘 **재학습본**.
-    #    옛 `pi05_e6_v23_lora` 번들이 아니다. 두 수치를 섞지 말 것 (로그 §13.9).
+    #    옛 `pi05_magician_e6_lspeft` 번들이 아니다. 두 수치를 섞지 말 것 (로그 §13.9).
     "e6": Arm(
         name="e6",
         config_name="pi05_e6_v23_dsi",
@@ -147,8 +147,8 @@ ARMS = {
 #    경계 ① 을 통과 못 한 번들은 하류 변환이 아무리 정확해도 구제되지 않는다.
 ARMS["e6_ordinary"] = dataclasses.replace(
     ARMS["e6"], name="e6_ordinary", bundle=ARMS["e6"].ordinary_bundle)
-ARMS["e7_ordinary"] = dataclasses.replace(
-    ARMS["e7"], name="e7_ordinary", bundle=ARMS["e7"].ordinary_bundle)
+ARMS["xarm6_ordinary"] = dataclasses.replace(
+    ARMS["e7"], name="xarm6_ordinary", bundle=ARMS["e7"].ordinary_bundle)
 ARMS["e6_v51_ordinary"] = dataclasses.replace(
     ARMS["e6_v51"], name="e6_v51_ordinary", bundle=ARMS["e6_v51"].ordinary_bundle)
 
@@ -157,8 +157,8 @@ ARMS["e6_v51_ordinary"] = dataclasses.replace(
 # ordinary vs derived 로 줄어든다 (젯슨 인계 질문의 절반).
 ARMS["e6_runtime"] = dataclasses.replace(
     ARMS["e6"], name="e6_runtime", bundle=ARMS["e6"].runtime_bundle, runtime_adapter=True)
-ARMS["e7_runtime"] = dataclasses.replace(
-    ARMS["e7"], name="e7_runtime", bundle=ARMS["e7"].runtime_bundle, runtime_adapter=True)
+ARMS["xarm6_runtime"] = dataclasses.replace(
+    ARMS["e7"], name="xarm6_runtime", bundle=ARMS["e7"].runtime_bundle, runtime_adapter=True)
 ARMS["e6_v51_runtime"] = dataclasses.replace(
     ARMS["e6_v51"], name="e6_v51_runtime", bundle=ARMS["e6_v51"].runtime_bundle,
     runtime_adapter=True)

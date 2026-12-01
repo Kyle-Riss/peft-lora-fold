@@ -230,7 +230,7 @@ A3를 위반하면 `eqn_a`가 rank를 즉시 합산해 **접을 병목 자체가
 | **runtime 번들을 `merged`로 오표기** | **`inspect_weights`** — `o_lora` 텐서 존재 vs `attn_vec_merge` 선언 모순 시 거부 | 텐서를 실제로 지워야 함 |
 | **fold 규칙 미상 (스탬프 이전 번들)** | **`inspect_weights` fail-closed** — 판별 불가면 export 거부 | `--assert-merge` 명시 (manifest에 "asserted, not derived"로 기록됨) |
 
-**마지막 두 행은 실제로 겪은 변종이다** — §4.9. 우리 자신의 번들 `e7_bundle_v1_fixed`가
+**마지막 두 행은 실제로 겪은 변종이다** — §4.9. 우리 자신의 번들 `xarm6_bundle_v1_fixed`가
 병합되지 않았는데 `bundle_format: pytorch_lora_merged`를 달고 나갔고, 이전 manifest 검사는
 그걸 **결함 번들과 구별하지 못했다.**
 
@@ -252,8 +252,8 @@ A3를 위반하면 `eqn_a`가 rank를 즉시 합산해 **접을 병목 자체가
 ⚠️ **존재 검사만 두면 변환기가 되돌아간 번들을 통과시킨다.**
 
 🔴 **2026-08-16 정정 — 이 검사는 3-상태 공간에 2-상태 판정을 건다.** 실제 산출물은 세
-가지다: ordinary fold / derived fold / **미병합 runtime**. 그런데 `e7_bundle_v1`(결함)과
-`e7_bundle_v1_fixed`(runtime)의 **manifest가 byte 단위로 동일**하다 — 둘 다
+가지다: ordinary fold / derived fold / **미병합 runtime**. 그런데 `xarm6_bundle_v1`(결함)과
+`xarm6_bundle_v1_fixed`(runtime)의 **manifest가 byte 단위로 동일**하다 — 둘 다
 `bundle_format: pytorch_lora_merged`이고 둘 다 `attn_vec_merge` 키가 없다. 위 표의
 "옛 번들 → 거부"는 runtime 번들도 함께 거부한다(안전한 방향의 false reject). 하지만
 **결함 번들과 runtime 번들을 서로 구별하지는 못한다.** 상세·조치는 **§4.9**.
@@ -412,7 +412,7 @@ ordinary  1→10   ×1.32  (커진다)          derived  1→10   ×0.30  (수�
 ### E6 대조군 — 같은 프로토콜로 독립 재측정 `[R]`
 
 E6도 같은 스크립트·같은 조건으로 다시 쟀다. **한 체크포인트, 세 변환**(E7과 동일 설계).
-`pi05_e6_v23_lora` / `e6_2cam_lora_v23` / 19999, 데이터 `Kyle-Riss/dobot_e6_pick_place_orange_v16`,
+`pi05_magician_e6_lspeft` / `e6_2cam_lora_v23` / 19999, 데이터 `Kyle-Riss/dobot_e6_pick_place_orange_v16`,
 24 관측 × 5 고정 noise × 4 step수 × 3 팔 = 1,440 추론 · seed 20260816 · 기준 = runtime 팔.
 → `/home/billy/26kp/flow_amp_e6.json`
 
@@ -470,8 +470,8 @@ preserved  = <ord, der> / ‖der‖²        어댑터 실제 기여 중 ordinar
 
 | 체크포인트 | preserved | cos | ‖ord‖/‖der‖ | ‖dW_der‖/‖W‖ |
 |---|---|---|---|---|
-| **e7_grounded_v1** (발견) | **12.494%** | 0.531 | 0.2355 | 6.886% |
-| e7_grounded_v2 | **12.496%** | 0.533 | 0.2345 | 6.923% |
+| **xarm6_grounded_v1** (발견) | **12.494%** | 0.531 | 0.2355 | 6.886% |
+| xarm6_grounded_v2 | **12.496%** | 0.533 | 0.2345 | 6.923% |
 | e6_v23 (대조) | **12.489%** | 0.525 | 0.2379 | 6.604% |
 | e6_v34_rangefloor | **12.493%** | 0.520 | 0.2404 | 6.465% |
 | e6_v35_lossweight | **12.493%** | 0.519 | 0.2406 | 6.455% |
@@ -518,7 +518,7 @@ head 크기 편차 σ=0 / 0.5 / 1.0 / 2.0 → 0.1248 / 0.1246 / 0.2791 / 0.0591 
 이번에는 **세 팔 전부** 잰다 — 구 측정은 runtime 기준이 없어 "병합이 얼마나 좋은가"만
 말할 수 있었고 **"기준과 같은가"는 말할 수 없었다.**
 
-동일 config(`pi05_e7_grounded_lora`) · dataset(`local/e7_books_v4`) · 코드 · 시드
+동일 config(`pi05_xarm6_grounded_lora`) · dataset(`local/xarm6_books_v4`) · 코드 · 시드
 20260817. **action-magnitude 5층 × 10 = 50 입력**, 입력당 **10 draw**, 노이즈는 draw별로
 고정해 세 팔에 동일하게 투입. **변수는 번들 하나.** 관절 dims 0..5만, 그리퍼 제외.
 
@@ -862,16 +862,16 @@ repositories.** 확인한 것은 전부 openpi vendoring이며 독립 구현이 
 
 ## 4.9 번들 재분류 — `_fixed`는 세 번째 fold가 아니었다 `[R]`
 
-**2026-08-16. 이전 판정을 정정한다.** `e7_bundle_v1_fixed`를 "ordinary도 derived도 아닌
+**2026-08-16. 이전 판정을 정정한다.** `xarm6_bundle_v1_fixed`를 "ordinary도 derived도 아닌
 제3의 상태 → rollout에서 배제해야 함"으로 적었었다. **틀렸다.** 그건 runtime 번들이다.
 
 ### 텐서 집합이 먼저 말한다
 
 | 번들 | 텐서 | 크기 (bytes) | `o_lora_a/b` | sha256[:16] | 생성 |
 |---|---|---|---|---|---|
-| `e7_bundle_v1` | **848** | 7,234,983,616 | 없음 | `481038b50e0eb4fe` | 08-12 12:10 |
-| `e7_bundle_v1_fixed` | **884** | 7,240,887,112 | **36개** | `9ce49845d2ac41ce` | 08-12 22:07 |
-| `e7_bundle_v1_merged` | **848** | 7,234,983,616 | 없음 | `f648be200b6ca8f1` | 08-13 13:17 |
+| `xarm6_bundle_v1` | **848** | 7,234,983,616 | 없음 | `481038b50e0eb4fe` | 08-12 12:10 |
+| `xarm6_bundle_v1_fixed` | **884** | 7,240,887,112 | **36개** | `9ce49845d2ac41ce` | 08-12 22:07 |
+| `xarm6_bundle_v1_merged` | **848** | 7,234,983,616 | 없음 | `f648be200b6ca8f1` | 08-13 13:17 |
 
 크기 차 **5,903,496 B**가 정확히 맞는다:
 
@@ -894,9 +894,9 @@ layer 0·9·17에서 `o_proj.weight`를 재구성해 대조 (`base`는 `_fixed`�
 잔차 1.66e-03이 **두 번들·세 레이어에서 동일**하다 — bf16 반올림의 서명이지 불일치가 아니다.
 
 ```
-e7_bundle_v1         =  base + ordinary fold        DEFECTIVE
-e7_bundle_v1_fixed   =  base (미병합) + 그래프 내 어댑터   RUNTIME (= 기준)
-e7_bundle_v1_merged  =  base + derived fold         CORRECTED
+xarm6_bundle_v1         =  base + ordinary fold        DEFECTIVE
+xarm6_bundle_v1_fixed   =  base (미병합) + 그래프 내 어댑터   RUNTIME (= 기준)
+xarm6_bundle_v1_merged  =  base + derived fold         CORRECTED
 ```
 
 `|dW_ord|/|W|` = 0.0184 / 0.0160 / 0.0149 (L0/L9/L17), `|dW_der|/|W|` = 0.0653 / 0.0707 /
@@ -984,7 +984,7 @@ manifest.weights_sha256 = <model.safetensors 해시>                    ← 이�
 | 탐지 | 표준 검사로 불가 | 표준 검사로 불가 |
 | 발견 경로 | 값을 재서 | 값을 재서 |
 
-`e7_bundle_v1_fixed`는 병합되지 않았는데 `"bundle_format": "pytorch_lora_merged"`를 달고
+`xarm6_bundle_v1_fixed`는 병합되지 않았는데 `"bundle_format": "pytorch_lora_merged"`를 달고
 나갔다. **메타데이터 층에서 발생한 silent semantic mismatch다.** 우리가 §3.2에 "규칙을
 아는 것과 강제되는 것은 다르다"고 써 놓고, 바로 그 다음 층에서 같은 실수를 했다.
 
@@ -1011,7 +1011,7 @@ manifest는 weight 옆에 나란히 놓인 별개의 파일이므로 **그것이
 **변환기** — 한 일을 사이드카가 아니라 **weight 안에** 찍는다:
 
 ```python
-# examples/convert_jax_to_pytorch_lora_merged.py
+# convert/convert_jax_to_pytorch_lora_merged.py
 weight_metadata = {"attn_vec_merge": "runtime" if attn_vec_runtime else "head_summed", ...}
 safetensors.torch.save_model(pi0_model, ..., metadata=weight_metadata)
 ```
@@ -1037,11 +1037,11 @@ manifest에 `attn_vec_merge_provenance: "asserted by --assert-merge, not derived
 
 | 번들 | `--assert-merge` | 판정 | provenance |
 |---|---|---|---|
-| `e7_bundle_v1` (결함) | — | 🔴 **거부** | — |
-| `e7_bundle_v1_fixed` | — | `pytorch_lora_runtime / runtime` | derived from weights |
-| `e7_bundle_v1_merged` | — | 🔴 **거부** (스탬프 이전) | — |
-| `e7_bundle_v1_merged` | `head_summed` | `pytorch_lora_merged / head_summed` | **asserted, not derived** |
-| `e7_bundle_v1_fixed` | `head_summed` | `pytorch_lora_runtime / runtime` | **derived** — 주장 무시됨 |
+| `xarm6_bundle_v1` (결함) | — | 🔴 **거부** | — |
+| `xarm6_bundle_v1_fixed` | — | `pytorch_lora_runtime / runtime` | derived from weights |
+| `xarm6_bundle_v1_merged` | — | 🔴 **거부** (스탬프 이전) | — |
+| `xarm6_bundle_v1_merged` | `head_summed` | `pytorch_lora_merged / head_summed` | **asserted, not derived** |
+| `xarm6_bundle_v1_fixed` | `head_summed` | `pytorch_lora_runtime / runtime` | **derived** — 주장 무시됨 |
 
 `_merged`가 거부되는 것이 **정상 동작이다.** 스탬프 이전에 만들어져 바이트만으로는 증명할
 수 없다. §4.9의 재구성이 그것이 `base + derived`임을 보였으므로 `--assert-merge`로
@@ -1058,7 +1058,7 @@ run→해시 매핑이 깨진다.
 
 ## 4.11 출하 텐서 전수 대조 — 아무도 넣지 않은 526MB `[R]` `[J]`
 
-세 번들 결함팔(A=`e7_bundle_v1`) · 런타임팔(B=`_fixed`) · 수정팔(C=`_merged`)의 848 텐서를
+세 번들 결함팔(A=`xarm6_bundle_v1`) · 런타임팔(B=`_fixed`) · 수정팔(C=`_merged`)의 848 텐서를
 바이트 해시로 **전수** 대조했다. 학습서버와 젯슨이 **독립적으로 같은 결과**에 도달했다.
 
 ```
@@ -1154,7 +1154,7 @@ safetensors metadata     : {embed_tokens.weight → paligemma.lm_head.weight}
 
 ### 4.11c 🔴 정정 — 학습서버 델타는 A를 복원하지 못한다
 
-`e7_bundle_delta.safetensors`(81.4 MB, 54 텐서 = 18층 × {`o_lora_a`,`o_lora_b`,
+`xarm6_bundle_delta.safetensors`(81.4 MB, 54 텐서 = 18층 × {`o_lora_a`,`o_lora_b`,
 `o_proj.weight`})가 젯슨의 75MB 역델타와 "같은 물건"이라고 학습서버가 판단했으나
 **틀렸다.** layer0 `o_proj` 실측:
 
@@ -1175,7 +1175,7 @@ manifest는 체크포인트를 **이름으로만** 지목하고 있었다(`confi
 `source_checkpoint` / `source_params_sha256` / `source_params_bytes`를 찍는다.
 
 ```
-E7  e7_grounded_v1/19999   11addc9c2edb1830…   4.95 GiB   (재실행 동일)
+E7  xarm6_grounded_v1/19999   11addc9c2edb1830…   4.95 GiB   (재실행 동일)
 E6  v23/19999              0853d12b51f4f950…   4.95 GiB   (구별됨)
 ```
 
@@ -1697,18 +1697,18 @@ d24fb4a   Correct the reason the rope alias is moved
 | 파일 | 내용 |
 |---|---|
 | `src/openpi/models/lora.py` | `make_lora_eqns`, `orphan_axes`, `standard_merge_safe` |
-| `examples/convert_jax_to_pytorch_lora_merged.py` | `ADAPTER_EQNS`, `fold_delta`, `assert_merge_parity`, `merge_lora_into_base` |
+| `convert/convert_jax_to_pytorch_lora_merged.py` | `ADAPTER_EQNS`, `fold_delta`, `assert_merge_parity`, `merge_lora_into_base` |
 | `src/openpi/models/pi0_config.py` | `attn_vec_lora_runtime` (opt-in, 기본 False) |
 | `src/openpi/models_pytorch/gemma_pytorch.py` | RoPE fp32 복구, `import pytest` 제거 |
 | `.../transformers_replace/.../modeling_gemma.py` | `o_lora_a/b` 런타임 경로 |
 | `.../transformers_replace/.../configuration_gemma.py` | o_lora 설정 필드 |
-| `examples/e7/export_bundle.py` | manifest `attn_vec_merge` |
+| `bundle/export_bundle.py` | manifest `attn_vec_merge` |
 
 ## 문서·테스트
 
 ```
 docs/LORA_FOLD_PROPOSITION.md          Proposition 1, 증명, Corollary, Table 1
-docs/E7_DEPLOYMENT_FIDELITY_LOG.md     이 문서 (§D1 related work 포함)
+docs/XARM6_DEPLOYMENT_FIDELITY_LOG.md     이 문서 (§D1 related work 포함)
 examples/lora_fold_property_test.py    2,160 configurations
 examples/lora_fold_topology_test.py    15 topologies / 2,700 cases (FAMILY 원본)
 examples/lora_fold_proposition_test.py 증명–코드 일치 (FAMILY import)
@@ -1719,18 +1719,18 @@ examples/lora_fold_external_test.py     외부 3개 프로젝트 6 lowering (§4
 ## 번들
 
 ```
-e7_grounded_v1 3-arm (2026-08-18 중복 정리 후 실제 위치)
-  runtime   /home/billy/26kp/e7_bundle_v1_fixed    sha256 9ce49845d2ac41ce...
-  ordinary  /home/billy/26kp/e7_bundle_v1          sha256 (배포 번들, manifest 참조)
-  derived   /home/billy/26kp/e7_bundle_v1_merged   sha256 f648be200b6ca8f1...
+xarm6_grounded_v1 3-arm (2026-08-18 중복 정리 후 실제 위치)
+  runtime   /home/billy/26kp/xarm6_bundle_v1_fixed    sha256 9ce49845d2ac41ce...
+  ordinary  /home/billy/26kp/xarm6_bundle_v1          sha256 (배포 번들, manifest 참조)
+  derived   /home/billy/26kp/xarm6_bundle_v1_merged   sha256 f648be200b6ca8f1...
   ordinary(재생성)
-            checkpoints/pi05_e7_grounded_lora/e7_grounded_v1/19999_pytorch_lora_merged_NAIVE
+            checkpoints/pi05_xarm6_grounded_lora/xarm6_grounded_v1/19999_pytorch_lora_merged_NAIVE
 
   ※ 위 runtime/derived는 checkpoints/…/19999_pytorch_lora_merged{,_RUNTIME}와
     바이트 동일(sha256 대조 완료)했고, 디스크 확보를 위해 repo 내 사본만 삭제했다.
 
 E6 대조 (§4.4, `build_control_arm.py` 산출):
-checkpoints/pi05_e6_v23_lora/e6_2cam_lora_v23/
+checkpoints/pi05_magician_e6_lspeft/e6_2cam_lora_v23/
   19999_pytorch_lora_merged  runtime (884)   19999_pytorch_ordinary   19999_pytorch_derived
 
 ⚠️ 글자(A/B/C)는 2026-08-16에 폐기됐다. runtime / ordinary / derived로만 부른다.
@@ -1782,7 +1782,7 @@ E6의 `1.144 → 2.010`도 같은 이유로 철회하며, 재측정 전까지 §
 | "teacher-forced split이 리드인 가설을 기각했다" | 두 band 요구량 분포가 안 겹쳐 ratio 비교 해석 불가. 실기가 오히려 가설을 지지 |
 | "byte-identical" | attn_vec만 동일. 나머지는 1 ULP 차이 존재 |
 | "foldable = not orphan" | `attn_vec`은 foldable이다. `standard_merge_safe`가 맞다 |
-| "`e7_bundle_v1_fixed`는 제3의 fold 상태 → rollout에서 배제" | **runtime 번들이다**(884 텐서, `o_lora` 그래프 내 유지). 정책 출력에서 derived와 rel 0.0025로 등가 → corrected 군. §4.9 |
+| "`xarm6_bundle_v1_fixed`는 제3의 fold 상태 → rollout에서 배제" | **runtime 번들이다**(884 텐서, `o_lora` 그래프 내 유지). 정책 출력에서 derived와 rel 0.0025로 등가 → corrected 군. §4.9 |
 | "`_fixed` vs ordinary 0.0184 = 둘 다 아님" | `_fixed`가 base(미병합)여서 나온 `\|dW_ord\|/\|W\|` 그 자체였다 |
 | "manifest가 번들을 식별한다" | `v1`과 `_fixed`의 manifest가 byte 동일. 텐서 개수 또는 sha256으로만 구별된다 |
 
@@ -1987,9 +1987,9 @@ deployment behavior(bundle-only, bootstrap CI). 실제 로봇은 **physical corr
 
 | 이름 | 번들 | `attn_vec` 표현 | 텐서 수 | `weights_sha256[:16]` |
 |---|---|---|---|---|
-| **runtime** | `e7_bundle_v1_fixed` | 어댑터가 그래프에 남음 (미병합 base W) | 884 | `9ce49845d2ac41ce` |
-| **ordinary** | `e7_bundle_v1` | `W + A@B` — 결함 fold | 848 | `481038b50e0eb4fe` |
-| **derived** | `e7_bundle_v1_merged` | `W + A@(Σ_N B)` — 식에서 유도 | 848 | `f648be200b6ca8f1` |
+| **runtime** | `xarm6_bundle_v1_fixed` | 어댑터가 그래프에 남음 (미병합 base W) | 884 | `9ce49845d2ac41ce` |
+| **ordinary** | `xarm6_bundle_v1` | `W + A@B` — 결함 fold | 848 | `481038b50e0eb4fe` |
+| **derived** | `xarm6_bundle_v1_merged` | `W + A@(Σ_N B)` — 식에서 유도 | 848 | `f648be200b6ca8f1` |
 
 ⚠️ **디렉터리 이름으로 부르지 말 것.** `_fixed`가 runtime이고 `_merged`가 derived인데
 이름은 그렇게 말하지 않는다 — 이것이 §4.10이 지목한 실패 그 자체다. 애매하면 해시로 부른다.
@@ -2161,9 +2161,9 @@ uv run --with onnx --with onnxruntime python …      pyproject·uv.lock 무변�
 
 | 칸 | 무엇만 다른가 | E7 (xArm6) | E6 (Dobot) |
 |---|---|---|---|
-| `runtime` | — (기준) | ✅ `e7_bundle_v1_fixed` | ✅ `…/19999_pytorch_lora_merged` (10-03 재생성) |
+| `runtime` | — (기준) | ✅ `xarm6_bundle_v1_fixed` | ✅ `…/19999_pytorch_lora_merged` (10-03 재생성) |
 | `ordinary` | 통상 fold | ✅ 경계 ① 에서 측정·발표. **재측정 안 함** | ⬛ 생성 안 함 — 도구에 플래그가 없고 이 사다리에 불필요 |
-| `derived` | 유도 fold | ✅ `e7_bundle_v1_merged` | ✅ `…/19999_pytorch_derived` (10-03 재생성) |
+| `derived` | 유도 fold | ✅ `xarm6_bundle_v1_merged` | ✅ `…/19999_pytorch_derived` (10-03 재생성) |
 | **`derived_fp32`** | **정밀도만** | ✅ **4.3e-03 ~ 2.5e-02** (§13.10) | 🟡 측정 중 |
 | `onnx_fp32` | lowering 만 | ✅ A·B·e2e 전부 통과 (§13.7) | ✅ A·B·e2e 전부 통과 (§13.11) |
 | `trt_fp32` | TRT 그래프 재작성만 | 🔴 막힘 | 🔴 막힘 |
@@ -2207,7 +2207,7 @@ TRT 는 젯슨에서만. §13.4 의 장비 분리 규칙상 셋째가 기본값�
 
 ### 양성 대조 — 새로 만들 필요가 없었다 (2026-10-03 정정)
 
-한때 *"이 경로에는 일부러 틀린 팔이 없다"* 고 적었는데 **틀렸다.** `e7_bundle_v1`(ordinary)
+한때 *"이 경로에는 일부러 틀린 팔이 없다"* 고 적었는데 **틀렸다.** `xarm6_bundle_v1`(ordinary)
 가 디스크에 그대로 있다. lowering 결함은 아니지만 **"6축이 전부 틀린다" 의 눈금**을 세워
 주고, 그게 없으면 1e-06 이 작은지 큰지 말할 수 없다. 재현도 측정에 팔로 넣었다.
 
@@ -2230,12 +2230,12 @@ TRT 는 젯슨에서만. §13.4 의 장비 분리 규칙상 셋째가 기본값�
 ```
 경계          ① 수치 parity — 2차 인스턴스 (PyTorch → ONNX)
 하드웨어      [R] RTX A5000.  onnxruntime 은 CPUExecutionProvider (결정성 우선)
-번들          e7_bundle_v1_merged  (derived, weights_sha256 f648be200b6ca8f1)
+번들          xarm6_bundle_v1_merged  (derived, weights_sha256 f648be200b6ca8f1)
 기준          같은 번들의 PyTorch forward.  arm 간 가중치 동일 — 기준이 이동하지 않는다
 n             엔진 A 3 입력 / 엔진 B 3 입력 / e2e 2 프롬프트 × 3 step 수
 표본 단위     입력 1개당 텐서 전체의 rel = ‖Δ‖/‖ref‖
 시드          x_t 초기 노이즈 고정 (스크립트 내 고정 시드), warm-up 없음
-스크립트      examples/e7/onnx/{export,gate}_*.py        ← 2026-10-03 에 임시경로에서 이관
+스크립트      onnx/{export,gate}_*.py        ← 2026-10-03 에 임시경로에서 이관
 커밋          39447c1
 ```
 
@@ -2267,7 +2267,7 @@ E6 가 E7 보다 작게 나와도 *"E6 쪽 결함이 약하다"* 가 아니라 *
 2026-10-02~03, 20,000 step, 10h07m, loss 0.1203 → 0.0101).
 
 ```
-pi05_e6_v23_lora   discrete_state_input=False  → 상태가 모델에 아예 안 들어감
+pi05_magician_e6_lspeft   discrete_state_input=False  → 상태가 모델에 아예 안 들어감
 pi05_e6_v23_dsi    discrete_state_input=True   → 상태가 프롬프트에 이산 토큰으로 (E7 과 동일)
 그 외 모든 TrainConfig·Pi0Config 필드 동일.  assets_dir 도 동일 → norm_stats 동일
 ```
@@ -2283,7 +2283,7 @@ pi05_e6_v23_dsi    discrete_state_input=True   → 상태가 프롬프트에 이
 제자리에서 fp32 로 올려 **같은 텐서에서 나왔음**을 보장했다(기준 비이동 근거).
 dtype 은 실측으로 `bf16 726 / fp32 122` → `fp32 848`. **혼합 dtype forward 는 CPU 에서 그냥 돈다.**
 
-E7 `[R]` · CPU · `examples/e7/onnx/gate_precision_rung.py` · 커밋 39447c1 · 음성 대조 0.000e+00:
+E7 `[R]` · CPU · `onnx/gate_precision_rung.py` · 커밋 39447c1 · 음성 대조 0.000e+00:
 
 | 경우 | 1 step | 2 step | 10 step |
 |---|---|---|---|
@@ -2379,7 +2379,7 @@ derived  (출하)        runtime 대비  rel 0.0025 · cos 1.00000 · max|Δ| 0.
 ⚠️ `CLAUDE.md` 는 아직 *"action 은 절대 next-position"* 이라고 적고 있다. v1/v2 기준이고
 **v16/v23 데이터셋에는 틀렸다.** 고쳐야 한다.
 
-**그래서 재현도는 따로 잰다** (`examples/e7/onnx/measure_reproduction.py`):
+**그래서 재현도는 따로 잰다** (`onnx/measure_reproduction.py`):
 
 ```
 입력    실제 데이터셋 프레임 (에피소드 무작위, 실제 태스크 문장, 실제 state, 실제 label_image)
@@ -2405,7 +2405,7 @@ derived  (출하)        runtime 대비  rel 0.0025 · cos 1.00000 · max|Δ| 0.
 E6 것으로 **조용히 바뀌고 게이트는 그대로 통과**했을 것이다 — 이 논문이 다루는 실패 형태
 그 자체다. `onnx/e7/` · `onnx/e6/` 로 갈랐다(기존 13G 는 `e7/` 로 이동).
 
-**arm 팩토리** `examples/e7/onnx/_arms.py` — config·번들·슬롯 구성·프롬프트의 유일한 출처.
+**arm 팩토리** `onnx/_arms.py` — config·번들·슬롯 구성·프롬프트의 유일한 출처.
 스크립트는 `… .py e6` 처럼 이름만 고른다. 손으로 적던 것을 없앤 이유는
 「스모크 config 는 배포 config 에서 복사」가 적은 실패(손으로 다시 쓰면 어긋나도 조용히
 통과)가 이 저장소에서 세 번 났기 때문이다.
@@ -2414,7 +2414,7 @@ E6 것으로 **조용히 바뀌고 게이트는 그대로 통과**했을 것이�
 먼저 뽑았다). seed 11·12 관측이 기존과 **글자 단위로 같은지** 대조해서 잡았다.
 
 ```
-examples/e7/onnx/
+onnx/
   _arms.py                    arm 표 (유일한 출처)
   export_prefix_engine.py     엔진 A export
   export_denoise_engine.py    엔진 B export + 게이트
@@ -2459,7 +2459,7 @@ E6   |ord-der|/|der| = 0.8964
 
 ## 13.15 ONNX 는 **무엇을 틀릴 수 없고 무엇을 틀릴 수 있나**
 
-2026-10-03 15:08–16:35. `examples/e7/onnx/measure_reproduction.py` · 커밋 39447c1 · CPU ·
+2026-10-03 15:08–16:35. `onnx/measure_reproduction.py` · 커밋 39447c1 · CPU ·
 num_steps=10 (배포 기본값) · 실제 데이터셋 프레임 N=12 (seed 0, 에피소드 무작위, 실제 태스크
 문장·state·label_image) · 팔마다 같은 노이즈 · 기준 **runtime** (§4.9 와 같은 기준) ·
 단위 **도** (Unnormalize 통과) · 음성 대조 = runtime **재실행** → 두 embodiment 모두 0.000e+00.
@@ -2582,7 +2582,7 @@ fold 결함은 ONNX 보다 **상류**에서 번들에 박힌다. ONNX 는 그것
 
 즉 **하류 변환의 충실도는 상류의 오류를 구제하지 않는다.** 경계 ① 을 통과하지 못한 번들은
 경계 ②③④⑤ 를 전부 통과해도 틀린 로봇을 만든다. 5경계가 집합이 아니라 **순서**인 이유다.
-(검증: `e6_ordinary` / `e7_ordinary` arm 으로 결함 팔을 ONNX 로 뽑아 대조한다.)
+(검증: `e6_ordinary` / `xarm6_ordinary` arm 으로 결함 팔을 ONNX 로 뽑아 대조한다.)
 
 ### JAX → ONNX 를 직접 하는 길은?
 
@@ -2631,8 +2631,8 @@ E7 ordinary  엔진 B  2.434e-07 / 2.539e-07 / 3.050e-07
 | arm | ONNX | 비고 |
 |---|---|---|
 | `e7` (derived) | ✅ | |
-| `e7_ordinary` | ✅ | |
-| `e7_runtime` | ☐ **미생성** | E6 에서 답이 나와 급하지 않다. 대칭을 맞추려면 필요 |
+| `xarm6_ordinary` | ✅ | |
+| `xarm6_runtime` | ☐ **미생성** | E6 에서 답이 나와 급하지 않다. 대칭을 맞추려면 필요 |
 | `e6` (derived) | ✅ | |
 | `e6_ordinary` | ✅ | |
 | `e6_runtime` | ✅ | |
@@ -2691,7 +2691,7 @@ e6 vs e7   external data 632 파일 중 다른 것 36 개
                    external data 전체의 sha256 · export 시각 · 커밋
 ```
 
-**조치했다 (2026-10-03)** — `examples/e7/onnx/stamp_engine_manifest.py` 가
+**조치했다 (2026-10-03)** — `onnx/stamp_engine_manifest.py` 가
 엔진 디렉터리에 `engine_manifest.json` 을 찍는다. 엔진 B export 끝에 자동 호출되므로
 앞으로 뽑는 엔진은 전부 신원을 갖는다. 기존 5벌은 소급해 찍었다.
 
@@ -2715,7 +2715,7 @@ stamped_utc · git_commit · opset · onnxruntime
 
 ```
 e7          source_bundle_weights  f648be200b6ca8f1…   표: f648be200b6ca8f1  ✅ derived
-e7_ordinary                        481038b50e0eb4fe…   표: 481038b50e0eb4fe  ✅ ordinary
+xarm6_ordinary                        481038b50e0eb4fe…   표: 481038b50e0eb4fe  ✅ ordinary
 ```
 
 ### 🔴 그런데 — 엔진 A 의 `tree_sha256` 는 fold 변종을 **가르지 못한다**
@@ -2724,7 +2724,7 @@ e7_ordinary                        481038b50e0eb4fe…   표: 481038b50e0eb4fe  
 e6          external_data tree_sha256  a23a5a7c…
 e6_ordinary                            a23a5a7c…   ← 같다
 e7          external_data tree_sha256  ba4555c6…
-e7_ordinary                            ba4555c6…   ← 같다
+xarm6_ordinary                            ba4555c6…   ← 같다
 e6_runtime                             466c4b2a…   ← 이것만 다르다
 ```
 
@@ -2755,7 +2755,7 @@ denoise_b.onnx   1.72 GB   (inline)      runtime 팔만 1.73 GB — 어댑터 +1
 ## 13.19 🟢 ONNX 추론 계약 — 서빙에 꽂히는 정책, 그리고 **작동이 증명된 기동 게이트** `[R]`
 
 2026-10-03. 엔진은 있는데 **서빙에 꽂을 물건이 없었다.** §13.6 체크리스트의
-`trt_policy.py (호스트 루프)` 가 그 자리다. `examples/e7/onnx/onnx_policy.py` 로 메웠다.
+`trt_policy.py (호스트 루프)` 가 그 자리다. `onnx/onnx_policy.py` 로 메웠다.
 
 ### 추론 계약 셋
 
@@ -3196,7 +3196,7 @@ HDD 재연결은 `sudo` 가 필요해 **사람 조치**다. 그리고 꽂혀도
 ②  휠          1.24.0 존재. 73.6 MB 받아 뒀고 요청 시 송신. 깨지면 바로 (나)
 ①  기준 팔     derived_fp32. + 🟢 **코드 0개로 runtime 을 [J] 에 넣는 길** (아래)
 ③  번들        HDD 먼저. 우선순위 derived → ordinary → runtime
-④  e7_runtime  불필요 확정
+④  xarm6_runtime  불필요 확정
 ```
 
 ### 🟢 새로 결정한 것 — `onnx(runtime)` 으로 "원본 대비" 를 `[J]` 안에 세운다

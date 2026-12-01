@@ -1,7 +1,7 @@
 """ONNX 엔진 디렉터리에 신원을 찍는다. **내용에서 유도하고, 적힌 것을 믿지 않는다.**
 
 왜 필요한가 (로그 §13.18):
-  prefix_a.onnx 그래프 proto 는 e6 · e6_ordinary · e7 · e7_ordinary 가 **바이트 단위로 같다.**
+  prefix_a.onnx 그래프 proto 는 e6 · e6_ordinary · e7 · xarm6_ordinary 가 **바이트 단위로 같다.**
   서로 다른 로봇의 엔진 A 도 external data 632 파일 중 **36 개만** 다르다(vision LoRA).
   섞어도 이름·shape·파일수·proto 가 전부 같아 **어떤 형식 검사도 못 잡는다.**
   번들에는 weights_sha256 가 있는데 엔진에는 아무 식별자도 없었다.
@@ -10,9 +10,9 @@
    있어도 그것이 내용과 맞는다는 보장이 없다 — §4.10 이 지목한 실패가 그것이다.
    여기서는 model.safetensors 를 직접 해시한다.
 
-    uv run examples/e7/onnx/stamp_engine_manifest.py e6
+    uv run onnx/stamp_engine_manifest.py e6
     ONNX_ROOT='/media/billy/새 볼륨/e7e6_onnx_engines_20261003' \
-        uv run examples/e7/onnx/stamp_engine_manifest.py e6        # 외장에 있을 때
+        uv run onnx/stamp_engine_manifest.py e6        # 외장에 있을 때
 """
 import datetime
 import hashlib
@@ -47,8 +47,8 @@ def sha256_tree(paths):
 # 엔진을 재현하는 데 필요한 경로. 이 중 하나라도 HEAD 와 다르면 git_commit 은 거짓이 된다.
 # ⚠️ 새 모듈이 export 경로에 들어오면 여기에 추가할 것. 빠뜨리면 조용히 통과한다.
 EXPORT_PATHS = (
-    "examples/e7/onnx/",
-    "examples/convert_jax_to_pytorch_lora_merged.py",
+    "onnx/",
+    "convert/convert_jax_to_pytorch_lora_merged.py",
     "src/openpi/models/",
     "src/openpi/models_pytorch/",
     "src/openpi/policies/",

@@ -13,7 +13,7 @@
 `source_bundle_weights_sha256` 와 실제 번들 `model.safetensors` 의 해시를 대조하고,
 다르면 **서빙을 거부한다.** 이것이 필요한 이유는 로그 §13.18 에 있다 —
 
-    prefix_a.onnx 그래프 proto 는 e6 · e6_ordinary · e7 · e7_ordinary 가 바이트 단위로 같고,
+    prefix_a.onnx 그래프 proto 는 e6 · e6_ordinary · e7 · xarm6_ordinary 가 바이트 단위로 같고,
     서로 다른 로봇의 엔진 A 도 external data 632 파일 중 36 개만 다르다.
     섞어도 이름·shape·파일수·proto 가 전부 같아 어떤 형식 검사도 못 잡는다.
 
@@ -146,7 +146,7 @@ class OnnxPolicy(_base_policy.BasePolicy):
         if not mf.is_file():
             raise RuntimeError(
                 f"{mf} 가 없다. 신원 없는 엔진은 서빙하지 않는다 — 디렉터리 이름은 증거가 아니다.\n"
-                f"  고치려면: uv run examples/e7/onnx/stamp_engine_manifest.py <arm>"
+                f"  고치려면: uv run onnx/stamp_engine_manifest.py <arm>"
             )
         m = json.loads(mf.read_text(encoding="utf-8"))
         declared = m.get("source_bundle_weights_sha256")
