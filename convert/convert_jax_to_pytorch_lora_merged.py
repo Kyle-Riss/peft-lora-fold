@@ -62,13 +62,28 @@ def _detect_suffix(flat_params: dict) -> str:
 # than einsum. gating holds the two gates on a leading axis and dots each separately;
 # writing that axis as `G` states what the storage layout already implies -- the gates
 # are independent -- and lets the same machinery cover them.
+# 🔴 2026-11-23. 여기 적힌 것은 **액션 expert(`_1`)뿐이었다.** `paligemma_variant=
+# "gemma_2b_lora"` 를 처음 켠 팔(`pi05_e7_e2e_cat_pfx_sd`)은 **프리픽스에도** LoRA 가
+# 붙는데, 그 자리가 목록에 없으면 merged 변환기가 건너뛰고 기본 변환기가 `w` 만 복사한다
+# -- 즉 **1/N 로 열화되는 게 아니라 어댑터가 통째로 사라진다.** 텐서 수·strict 로드·
+# merge 메타가 전부 통과하므로 조용하다. 젯슨이 export 전에 물어봐서 잡혔다(그쪽 §1~2).
+# 실측 키(`route_m_pfx_sd_s42/5999`): 프리픽스 LoRA 텐서 10개 = 아래 다섯 자리.
+# 식은 expert 와 같다 -- 같은 모듈 코드가 접미사만 다르게 두 번 인스턴스화된 것이다.
 ADAPTER_EQNS = {
+    # 액션 expert
     "llm/layers/attn/qkv_einsum_1": "BSD,3KDH->3BSKH",
     "llm/layers/attn/q_einsum_1": "BTD,NDH->BTNH",
     "llm/layers/attn/kv_einsum_1": "BSD,2KDH->2BSKH",
     "llm/layers/attn/attn_vec_einsum_1": "BTNH,NHD->BTD",
     "llm/layers/mlp_1/gating_einsum": "BTD,GDF->GBTF",
     "llm/layers/mlp_1/linear": "BTF,FD->BTD",
+    # 프리픽스 (PaliGemma LLM, 접미사 없음)
+    "llm/layers/attn/qkv_einsum": "BSD,3KDH->3BSKH",
+    "llm/layers/attn/q_einsum": "BTD,NDH->BTNH",
+    "llm/layers/attn/kv_einsum": "BSD,2KDH->2BSKH",
+    "llm/layers/attn/attn_vec_einsum": "BTNH,NHD->BTD",   # 🔴 고아축 N=8. 프리픽스 18층
+    "llm/layers/mlp/gating_einsum": "BTD,GDF->GBTF",
+    "llm/layers/mlp/linear": "BTF,FD->BTD",
 }
 
 
@@ -140,9 +155,10 @@ def assert_merge_parity(flat_params: dict, scaling: float = 1.0, tol: float = 1e
     checked, worst = 0, 0.0
     print("Merge parity (runtime adapter vs merged weight):")
     for name, eqn in ADAPTER_EQNS.items():
-        w_key = f"{name}/w{suffix}" if "einsum_1" in name else f"{name}{suffix}"
-        a_key = f"{name}/lora_a{suffix}" if "einsum_1" in name else f"{name}_lora_a{suffix}"
-        b_key = f"{name}/lora_b{suffix}" if "einsum_1" in name else f"{name}_lora_b{suffix}"
+        # 🔴 2026-11-23: 여기에 `_adapter_keys` 와 **같은 로직이 복제**돼 있었고, 복제본만
+        # `"einsum_1" in name` 인 채로 남아 프리픽스 attn 세 자리(고아축 자리 포함)가
+        # parity 검사에서 조용히 빠졌다 -- 접기는 10쌍인데 검사는 7개였다. 한 곳만 쓴다.
+        w_key, a_key, b_key = _adapter_keys(name, suffix)
         if not all(k in flat_params for k in (w_key, a_key, b_key)):
             continue
 
@@ -206,10 +222,26 @@ def assert_merge_parity(flat_params: dict, scaling: float = 1.0, tol: float = 1e
 
 
 def _adapter_keys(name: str, suffix: str) -> tuple[str, str, str]:
-    """Base/A/B keys for an adapter. Einsum modules nest them; FeedForward suffixes them."""
-    if "einsum_1" in name:
+    """Base/A/B keys for an adapter. Einsum modules nest them; FeedForward suffixes them.
+
+    🔴 2026-11-23: 조건이 `"einsum_1" in name` 이었다. expert 만 있을 때는 맞았지만
+    프리픽스 자리(`attn/attn_vec_einsum`, 접미사 없음)가 전부 FeedForward 분기로 떨어져
+    `.../attn_vec_einsum_lora_a` 라는 **존재하지 않는 키**를 찾고 조용히 건너뛴다.
+    실측 규약은 모듈 종류로 갈린다 -- attn 쪽 einsum 은 중첩(`/lora_a`), mlp 의
+    FeedForward 는 접미(`_lora_a`). 접미사(`_1`)와는 무관하다.
+    """
+    if "/attn/" in name:
         return f"{name}/w{suffix}", f"{name}/lora_a{suffix}", f"{name}/lora_b{suffix}"
     return f"{name}{suffix}", f"{name}_lora_a{suffix}", f"{name}_lora_b{suffix}"
+
+
+MERGED_SITES: dict[str, dict] = {}
+"""직전 `merge_lora_into_base` 가 실제로 접은 자리. manifest 에 **자리별로** 적기 위한 것.
+
+🔴 2026-11-23 젯슨 요청(§3): `attn_vec_merge` 는 스칼라 한 칸인데 접는 자리가 둘이 됐다.
+프리픽스가 틀리게 접혀도 expert 가 맞으면 `head_summed` 가 찍히고 서빙 게이트가 통과한다.
+기존 필드는 옛 번들 호환으로 **그대로 두고**, 자리별 필드를 **추가**한다.
+"""
 
 
 def merge_lora_into_base(flat_params: dict, scaling: float = LORA_SCALING) -> dict:
@@ -225,6 +257,7 @@ def merge_lora_into_base(flat_params: dict, scaling: float = LORA_SCALING) -> di
     suffix = _detect_suffix(flat_params)
     print(f"Detected suffix: {suffix!r}")
 
+    MERGED_SITES.clear()
     n_merged = 0
     for name, eqn in ADAPTER_EQNS.items():
         base_key, a_key, b_key = _adapter_keys(name, suffix)
@@ -247,14 +280,35 @@ def merge_lora_into_base(flat_params: dict, scaling: float = LORA_SCALING) -> di
         rule = "standard" if not orphan else f"summed over {orphan}"
         print(f"  [ok] {name.split('/')[-1]:<20s} {rule:<20s} "
               f"base{tuple(base.shape)}  ||delta||/||base||={rel:.4f}")
+        MERGED_SITES[("action_expert." if name.endswith("_1") or "_1/" in name
+                      else "paligemma.") + name.split("/")[-1]] = {
+            "jax_path": name,
+            "equation": eqn,
+            "layers": int(base.shape[0]),
+            "rule": "head_summed" if orphan else "ordinary",
+            "orphan_axis": (",".join(f"{c}={base.shape[1]}" for c in orphan) if orphan else None),
+            "delta_over_base": round(rel, 6),
+        }
         n_merged += 1
 
     print(f"Merged {n_merged} LoRA pairs.")
-    leftover = [k for k in flat_params if "lora" in k and "img" not in k]
+    # 🔴 2026-11-23: 여기는 WARNING 만 찍고 통과했다. 그래서 `ADAPTER_EQNS` 에 없는
+    # 자리(프리픽스 LoRA 열 개)가 **경고 한 줄과 함께 그대로 버려졌다.** 변환은 rc=0,
+    # 텐서 수 동일, strict 로드 통과, merge 메타 통과 -- 배포에서만 조용히 열화된다.
+    #
+    # 🟢 목록이 아니라 **체크포인트**를 기준으로 삼는다. 접지 못한 LLM 어댑터가 하나라도
+    #    남으면 번들을 쓰지 않는다. 새 자리가 생겨도 다음 사람이 여기서 멈춘다.
+    #    비전탑(`img`)은 예외다 -- PyTorch 쪽에 `vision_lora_rank` 자리가 있어 런타임에
+    #    그대로 남고, 접을 대상이 아니다.
+    leftover = sorted(k for k in flat_params if "lora" in k and "img" not in k)
     if leftover:
-        print(f"WARNING: {len(leftover)} action-expert lora keys still present:")
-        for k in leftover[:10]:
-            print(f"   {k}")
+        raise RuntimeError(
+            f"🔴 접지 못한 LLM LoRA 텐서가 {len(leftover)} 개 남았다 -- 번들을 쓰지 않는다.\n"
+            f"   PyTorch 쪽에는 프리픽스/expert LoRA 가 머물 자리가 없으므로(`text_config` 에\n"
+            f"   해당 필드 없음) 여기서 접히지 않은 어댑터는 **배포에서 통째로 사라진다**.\n"
+            f"   ADAPTER_EQNS 에 그 자리의 einsum 식을 추가하거나, 런타임 유지 경로를 쓸 것.\n"
+            + "".join(f"     {k}\n" for k in leftover[:12])
+            + (f"     ... (총 {len(leftover)})\n" if len(leftover) > 12 else ""))
     return flat_params
 
 
@@ -694,6 +748,11 @@ def convert_pi0_checkpoint_with_lora_merge(
                             "equation-derived: dW = einsum(a_rhs, b_rhs minus O -> rhs; A, sum_O B)")
                            if _expert_lora else
                            "n/a: no action-expert adapter in this checkpoint"),
+        # 🟢 2026-11-23 젯슨 §3 요청 — 자리별 merge. 위 `attn_vec_merge` 는 스칼라 한 칸이라
+        # 접는 자리가 둘(프리픽스 + expert)이 된 뒤로는 번들을 설명하지 못한다. 옛 번들
+        # 호환을 위해 그 필드는 두고, 아래를 **추가**한다. 서빙 게이트가 읽는 쪽을 넓히면
+        # 프리픽스가 틀리게 접힌 번들도 거부할 수 있다.
+        "attn_vec_merge_sites": json.dumps(MERGED_SITES, sort_keys=True),
         "converter": "examples/convert_jax_to_pytorch_lora_merged.py",
         "unsourced_by_design": ",".join(shipped_unsourced),
         "deployment_contract_v1": ("satisfied" if _require_contract else

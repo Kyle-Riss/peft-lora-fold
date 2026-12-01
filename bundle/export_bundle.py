@@ -400,13 +400,47 @@ def main(args: Args) -> None:
                 f"says {list(model.image_keys)} — the conversion is from a different run"
             )
 
-    norm = Path(train_cfg.assets_base_dir or "assets") / args.config_name / repo_id / "norm_stats.json"
-    if not norm.is_file():
-        # assets_dir may be set on the data config instead.
-        alt = Path("assets") / args.config_name / repo_id / "norm_stats.json"
-        norm = alt if alt.is_file() else norm
-    if not norm.is_file():
-        _fail(f"no norm_stats at {norm} — run compute_norm_stats.py first")
+    # Which norm_stats did THIS run actually load? Three places can hold a file, and
+    # they are not interchangeable -- shipping the wrong one denormalises every action.
+    #
+    #   1. the checkpoint's own assets/  -- written beside the weights by the training
+    #      run itself, so it is a record, not a claim. Highest authority.
+    #   2. the data config's `assets.assets_dir` -- what the loader was pointed at. An
+    #      arm that shares another arm's assets (same corpus, different sampling) sets
+    #      this and nothing lands under its own config name.
+    #   3. assets_base_dir/<config_name>/ -- where compute_norm_stats.py writes, since
+    #      it keys by config name and ignores assets_dir.
+    #
+    # The previous code looked only at 3, twice: the "assets_dir may be set on the data
+    # config" fallback rebuilt the same path from args.config_name and could never
+    # differ. An arm like `_ovs` therefore refused to export although its norm_stats
+    # existed and were byte-identical to the arm it shares them with.
+    _asset_cfg = getattr(train_cfg.data, "assets", None)
+    _cands: list[tuple[str, Path]] = [
+        ("checkpoint assets", ckpt / "assets" / (
+            _asset_cfg.asset_id if _asset_cfg and _asset_cfg.asset_id else repo_id) / "norm_stats.json"),
+    ]
+    if _asset_cfg is not None and _asset_cfg.assets_dir:
+        _cands.append(("data config assets_dir",
+                       Path(_asset_cfg.assets_dir) / (_asset_cfg.asset_id or repo_id) / "norm_stats.json"))
+    _cands.append(("assets_base_dir/<config>",
+                   Path(train_cfg.assets_base_dir or "assets") / args.config_name / repo_id / "norm_stats.json"))
+    _found = [(why, q) for why, q in _cands if q.is_file()]
+    if not _found:
+        _fail("no norm_stats found. Looked in:\n    "
+              + "\n    ".join(f"{why}: {q}" for why, q in _cands)
+              + "\n    Run compute_norm_stats.py, or point --config-name at the arm that owns them.")
+    # Disagreement here is the failure this block exists to catch: it means the run
+    # trained against one normalisation and the bundle would carry another.
+    _digests = {hashlib.sha256(q.read_bytes()).hexdigest(): why for why, q in _found}
+    if len(_digests) > 1:
+        _fail("norm_stats DISAGREE between sources -- refusing to guess which one the "
+              "run used:\n    "
+              + "\n    ".join(f"{hashlib.sha256(q.read_bytes()).hexdigest()[:16]}  {why}: {q}"
+                               for why, q in _found))
+    norm = _found[0][1]
+    print(f"    OK   norm_stats              {_found[0][0]}: {norm}"
+          + (f"  ({len(_found)} sources agree)" if len(_found) > 1 else ""))
 
     meta_dir = args.dataset_meta or (HF_LEROBOT_HOME / repo_id / "meta")
     contract_path = meta_dir / "prompt_contract.json"
