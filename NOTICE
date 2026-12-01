@@ -1,0 +1,11 @@
+peft-lora-fold
+
+This repository contains code derived from openpi
+(https://github.com/Physical-Intelligence/openpi), Copyright Physical Intelligence,
+licensed under the Apache License, Version 2.0:
+
+  - convert/convert_jax_model_to_pytorch.py (original)
+  - convert/convert_jax_to_pytorch_lora_merged.py (modified: LoRA folding, parity and
+    contract checks)
+
+All other files are original to this project and released under the same license.
