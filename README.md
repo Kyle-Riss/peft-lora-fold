@@ -103,7 +103,7 @@ exit code. They need no GPU, checkpoint or dataset (CPU JAX is enough).
 |---|---|---|
 | `PLF_WORK` | working directory for bundles, activation dumps, figures and regenerated tables | `experiments/out` |
 | `PLF_ARCHIVE` | archived checkpoints and bundles | `$PLF_WORK` |
-| `OPENPI_REPO` | training repository whose `src/` provides openpi | `../goal-token-vla` |
+| `OPENPI_REPO` | training repository whose `src/` provides openpi | `../semantic-label-grounding-vla` |
 
 ```bash
 export OPENPI_REPO=/path/to/training-repo PLF_WORK=/path/to/work
