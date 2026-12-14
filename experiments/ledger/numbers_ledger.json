@@ -1,0 +1,4112 @@
+{
+  "generated_at": "2026-11-09T14:58:24+09:00",
+  "generator": "examples/e7/make_ledger.py",
+  "repo_commit": "c8c1298a2c200a4a189692e8a4872963921edab0",
+  "tol": 1e-05,
+  "worst_definition": {
+    "N=8": "max over 18 expert layers",
+    "N=16": "max over 5 adapted SigLIP blocks"
+  },
+  "gate_multiple_definition": "worst / 1e-5",
+  "normalization_levels": [
+    "weight",
+    "operator-adapter",
+    "operator-output",
+    "policy"
+  ],
+  "entries": {
+    "gate.ours_exporter.worst": {
+      "value": 1.4465495041804388e-06,
+      "definition": "max over the 18 expert layers of ||merged(x) - runtime_adapter(x)||_F / ||runtime_adapter(x)||_F, x ~ RandomState(0), B=T=2",
+      "normalization": "operator-adapter",
+      "source_file": [
+        "e7_audit_per_layer.json"
+      ],
+      "generating_script": [
+        "examples/e7/audit_community_merges.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": "min 8.49038e-07, median 1.05519e-06"
+    },
+    "gate.ours_exporter.min": {
+      "value": 8.490379741488141e-07,
+      "definition": "min over the 18 expert layers of the same quantity",
+      "normalization": "operator-adapter",
+      "source_file": [
+        "e7_audit_per_layer.json"
+      ],
+      "generating_script": [
+        "examples/e7/audit_community_merges.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "gate.ours_exporter.median": {
+      "value": 1.0551931950431026e-06,
+      "definition": "median over the 18 expert layers of the same quantity",
+      "normalization": "operator-adapter",
+      "source_file": [
+        "e7_audit_per_layer.json"
+      ],
+      "generating_script": [
+        "examples/e7/audit_community_merges.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "gate.ours_exporter.gate_multiple": {
+      "value": 0.14465495041804388,
+      "definition": "worst / 1e-5",
+      "normalization": "operator-adapter",
+      "source_file": [
+        "e7_audit_per_layer.json"
+      ],
+      "generating_script": [
+        "examples/e7/audit_community_merges.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "gate.ours_exporter.verdict": {
+      "value": "PASS",
+      "definition": "PASS iff worst <= 1e-5",
+      "normalization": "operator-adapter",
+      "source_file": [
+        "e7_audit_per_layer.json"
+      ],
+      "generating_script": [
+        "examples/e7/audit_community_merges.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "gate.tqb_web_openpi_lora_merge.worst": {
+      "value": 1.4465495041804388e-06,
+      "definition": "max over the 18 expert layers of ||merged(x) - runtime_adapter(x)||_F / ||runtime_adapter(x)||_F, x ~ RandomState(0), B=T=2",
+      "normalization": "operator-adapter",
+      "source_file": [
+        "e7_audit_per_layer.json"
+      ],
+      "generating_script": [
+        "examples/e7/audit_community_merges.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": "min 8.49038e-07, median 1.05519e-06"
+    },
+    "gate.tqb_web_openpi_lora_merge.min": {
+      "value": 8.490379741488141e-07,
+      "definition": "min over the 18 expert layers of the same quantity",
+      "normalization": "operator-adapter",
+      "source_file": [
+        "e7_audit_per_layer.json"
+      ],
+      "generating_script": [
+        "examples/e7/audit_community_merges.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "gate.tqb_web_openpi_lora_merge.median": {
+      "value": 1.0551931950431026e-06,
+      "definition": "median over the 18 expert layers of the same quantity",
+      "normalization": "operator-adapter",
+      "source_file": [
+        "e7_audit_per_layer.json"
+      ],
+      "generating_script": [
+        "examples/e7/audit_community_merges.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "gate.tqb_web_openpi_lora_merge.gate_multiple": {
+      "value": 0.14465495041804388,
+      "definition": "worst / 1e-5",
+      "normalization": "operator-adapter",
+      "source_file": [
+        "e7_audit_per_layer.json"
+      ],
+      "generating_script": [
+        "examples/e7/audit_community_merges.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "gate.tqb_web_openpi_lora_merge.verdict": {
+      "value": "PASS",
+      "definition": "PASS iff worst <= 1e-5",
+      "normalization": "operator-adapter",
+      "source_file": [
+        "e7_audit_per_layer.json"
+      ],
+      "generating_script": [
+        "examples/e7/audit_community_merges.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "gate.kianhk6_imle_vla.worst": {
+      "value": 1.4465495041804388e-06,
+      "definition": "max over the 18 expert layers of ||merged(x) - runtime_adapter(x)||_F / ||runtime_adapter(x)||_F, x ~ RandomState(0), B=T=2",
+      "normalization": "operator-adapter",
+      "source_file": [
+        "e7_audit_per_layer.json"
+      ],
+      "generating_script": [
+        "examples/e7/audit_community_merges.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": "min 8.49038e-07, median 1.05519e-06"
+    },
+    "gate.kianhk6_imle_vla.min": {
+      "value": 8.490379741488141e-07,
+      "definition": "min over the 18 expert layers of the same quantity",
+      "normalization": "operator-adapter",
+      "source_file": [
+        "e7_audit_per_layer.json"
+      ],
+      "generating_script": [
+        "examples/e7/audit_community_merges.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "gate.kianhk6_imle_vla.median": {
+      "value": 1.0551931950431026e-06,
+      "definition": "median over the 18 expert layers of the same quantity",
+      "normalization": "operator-adapter",
+      "source_file": [
+        "e7_audit_per_layer.json"
+      ],
+      "generating_script": [
+        "examples/e7/audit_community_merges.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "gate.kianhk6_imle_vla.gate_multiple": {
+      "value": 0.14465495041804388,
+      "definition": "worst / 1e-5",
+      "normalization": "operator-adapter",
+      "source_file": [
+        "e7_audit_per_layer.json"
+      ],
+      "generating_script": [
+        "examples/e7/audit_community_merges.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "gate.kianhk6_imle_vla.verdict": {
+      "value": "PASS",
+      "definition": "PASS iff worst <= 1e-5",
+      "normalization": "operator-adapter",
+      "source_file": [
+        "e7_audit_per_layer.json"
+      ],
+      "generating_script": [
+        "examples/e7/audit_community_merges.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "gate.luo_jingw_vla_agent.worst": {
+      "value": 1.4466053244177601e-06,
+      "definition": "max over the 18 expert layers of ||merged(x) - runtime_adapter(x)||_F / ||runtime_adapter(x)||_F, x ~ RandomState(0), B=T=2",
+      "normalization": "operator-adapter",
+      "source_file": [
+        "e7_audit_per_layer.json"
+      ],
+      "generating_script": [
+        "examples/e7/audit_community_merges.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": "min 8.48511e-07, median 1.0595e-06"
+    },
+    "gate.luo_jingw_vla_agent.min": {
+      "value": 8.485108651257178e-07,
+      "definition": "min over the 18 expert layers of the same quantity",
+      "normalization": "operator-adapter",
+      "source_file": [
+        "e7_audit_per_layer.json"
+      ],
+      "generating_script": [
+        "examples/e7/audit_community_merges.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "gate.luo_jingw_vla_agent.median": {
+      "value": 1.0594988566481334e-06,
+      "definition": "median over the 18 expert layers of the same quantity",
+      "normalization": "operator-adapter",
+      "source_file": [
+        "e7_audit_per_layer.json"
+      ],
+      "generating_script": [
+        "examples/e7/audit_community_merges.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "gate.luo_jingw_vla_agent.gate_multiple": {
+      "value": 0.144660532441776,
+      "definition": "worst / 1e-5",
+      "normalization": "operator-adapter",
+      "source_file": [
+        "e7_audit_per_layer.json"
+      ],
+      "generating_script": [
+        "examples/e7/audit_community_merges.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "gate.luo_jingw_vla_agent.verdict": {
+      "value": "PASS",
+      "definition": "PASS iff worst <= 1e-5",
+      "normalization": "operator-adapter",
+      "source_file": [
+        "e7_audit_per_layer.json"
+      ],
+      "generating_script": [
+        "examples/e7/audit_community_merges.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "gate.ordinary_per_head_shipped.worst": {
+      "value": 0.9250768423080444,
+      "definition": "max over the 18 expert layers of ||merged(x) - runtime_adapter(x)||_F / ||runtime_adapter(x)||_F, x ~ RandomState(0), B=T=2",
+      "normalization": "operator-adapter",
+      "source_file": [
+        "e7_audit_per_layer.json"
+      ],
+      "generating_script": [
+        "examples/e7/audit_community_merges.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": "min 0.88855, median 0.900166"
+    },
+    "gate.ordinary_per_head_shipped.min": {
+      "value": 0.888550341129303,
+      "definition": "min over the 18 expert layers of the same quantity",
+      "normalization": "operator-adapter",
+      "source_file": [
+        "e7_audit_per_layer.json"
+      ],
+      "generating_script": [
+        "examples/e7/audit_community_merges.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "gate.ordinary_per_head_shipped.median": {
+      "value": 0.9001657366752625,
+      "definition": "median over the 18 expert layers of the same quantity",
+      "normalization": "operator-adapter",
+      "source_file": [
+        "e7_audit_per_layer.json"
+      ],
+      "generating_script": [
+        "examples/e7/audit_community_merges.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "gate.ordinary_per_head_shipped.gate_multiple": {
+      "value": 92507.68423080443,
+      "definition": "worst / 1e-5",
+      "normalization": "operator-adapter",
+      "source_file": [
+        "e7_audit_per_layer.json"
+      ],
+      "generating_script": [
+        "examples/e7/audit_community_merges.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "gate.ordinary_per_head_shipped.verdict": {
+      "value": "ABORT",
+      "definition": "PASS iff worst <= 1e-5",
+      "normalization": "operator-adapter",
+      "source_file": [
+        "e7_audit_per_layer.json"
+      ],
+      "generating_script": [
+        "examples/e7/audit_community_merges.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "gate.adapter_dropped.worst": {
+      "value": 1.0,
+      "definition": "max over the 18 expert layers of ||merged(x) - runtime_adapter(x)||_F / ||runtime_adapter(x)||_F, x ~ RandomState(0), B=T=2",
+      "normalization": "operator-adapter",
+      "source_file": [
+        "e7_audit_per_layer.json"
+      ],
+      "generating_script": [
+        "examples/e7/audit_community_merges.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": "min 1, median 1"
+    },
+    "gate.adapter_dropped.min": {
+      "value": 1.0,
+      "definition": "min over the 18 expert layers of the same quantity",
+      "normalization": "operator-adapter",
+      "source_file": [
+        "e7_audit_per_layer.json"
+      ],
+      "generating_script": [
+        "examples/e7/audit_community_merges.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "gate.adapter_dropped.median": {
+      "value": 1.0,
+      "definition": "median over the 18 expert layers of the same quantity",
+      "normalization": "operator-adapter",
+      "source_file": [
+        "e7_audit_per_layer.json"
+      ],
+      "generating_script": [
+        "examples/e7/audit_community_merges.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "gate.adapter_dropped.gate_multiple": {
+      "value": 99999.99999999999,
+      "definition": "worst / 1e-5",
+      "normalization": "operator-adapter",
+      "source_file": [
+        "e7_audit_per_layer.json"
+      ],
+      "generating_script": [
+        "examples/e7/audit_community_merges.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "gate.adapter_dropped.verdict": {
+      "value": "ABORT",
+      "definition": "PASS iff worst <= 1e-5",
+      "normalization": "operator-adapter",
+      "source_file": [
+        "e7_audit_per_layer.json"
+      ],
+      "generating_script": [
+        "examples/e7/audit_community_merges.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "gate.orphan_axis_per_head.worst": {
+      "value": 0.9250768423080444,
+      "definition": "max over the 18 expert layers of ||merged(x) - runtime_adapter(x)||_F / ||runtime_adapter(x)||_F, x ~ RandomState(0), B=T=2",
+      "normalization": "operator-adapter",
+      "source_file": [
+        "e7_audit_per_layer.json"
+      ],
+      "generating_script": [
+        "examples/e7/audit_community_merges.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": "min 0.88855, median 0.900166"
+    },
+    "gate.orphan_axis_per_head.min": {
+      "value": 0.888550341129303,
+      "definition": "min over the 18 expert layers of the same quantity",
+      "normalization": "operator-adapter",
+      "source_file": [
+        "e7_audit_per_layer.json"
+      ],
+      "generating_script": [
+        "examples/e7/audit_community_merges.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "gate.orphan_axis_per_head.median": {
+      "value": 0.9001657366752625,
+      "definition": "median over the 18 expert layers of the same quantity",
+      "normalization": "operator-adapter",
+      "source_file": [
+        "e7_audit_per_layer.json"
+      ],
+      "generating_script": [
+        "examples/e7/audit_community_merges.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "gate.orphan_axis_per_head.gate_multiple": {
+      "value": 92507.68423080443,
+      "definition": "worst / 1e-5",
+      "normalization": "operator-adapter",
+      "source_file": [
+        "e7_audit_per_layer.json"
+      ],
+      "generating_script": [
+        "examples/e7/audit_community_merges.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "gate.orphan_axis_per_head.verdict": {
+      "value": "ABORT",
+      "definition": "PASS iff worst <= 1e-5",
+      "normalization": "operator-adapter",
+      "source_file": [
+        "e7_audit_per_layer.json"
+      ],
+      "generating_script": [
+        "examples/e7/audit_community_merges.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "gate.alpha_sqrtrank_scale.worst": {
+      "value": 3.0000009536743164,
+      "definition": "max over the 18 expert layers of ||merged(x) - runtime_adapter(x)||_F / ||runtime_adapter(x)||_F, x ~ RandomState(0), B=T=2",
+      "normalization": "operator-adapter",
+      "source_file": [
+        "e7_audit_per_layer.json"
+      ],
+      "generating_script": [
+        "examples/e7/audit_community_merges.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": "min 3, median 3"
+    },
+    "gate.alpha_sqrtrank_scale.min": {
+      "value": 2.999998092651367,
+      "definition": "min over the 18 expert layers of the same quantity",
+      "normalization": "operator-adapter",
+      "source_file": [
+        "e7_audit_per_layer.json"
+      ],
+      "generating_script": [
+        "examples/e7/audit_community_merges.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "gate.alpha_sqrtrank_scale.median": {
+      "value": 2.999999761581421,
+      "definition": "median over the 18 expert layers of the same quantity",
+      "normalization": "operator-adapter",
+      "source_file": [
+        "e7_audit_per_layer.json"
+      ],
+      "generating_script": [
+        "examples/e7/audit_community_merges.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "gate.alpha_sqrtrank_scale.gate_multiple": {
+      "value": 300000.09536743164,
+      "definition": "worst / 1e-5",
+      "normalization": "operator-adapter",
+      "source_file": [
+        "e7_audit_per_layer.json"
+      ],
+      "generating_script": [
+        "examples/e7/audit_community_merges.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "gate.alpha_sqrtrank_scale.verdict": {
+      "value": "ABORT",
+      "definition": "PASS iff worst <= 1e-5",
+      "normalization": "operator-adapter",
+      "source_file": [
+        "e7_audit_per_layer.json"
+      ],
+      "generating_script": [
+        "examples/e7/audit_community_merges.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "gate.bf16_merged_storage.worst": {
+      "value": 0.0039123655296862125,
+      "definition": "max over the 18 expert layers of ||merged(x) - runtime_adapter(x)||_F / ||runtime_adapter(x)||_F, x ~ RandomState(0), B=T=2",
+      "normalization": "operator-adapter",
+      "source_file": [
+        "e7_audit_per_layer.json"
+      ],
+      "generating_script": [
+        "examples/e7/audit_community_merges.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": "min 0.00306228, median 0.00333636"
+    },
+    "gate.bf16_merged_storage.min": {
+      "value": 0.0030622782651335,
+      "definition": "min over the 18 expert layers of the same quantity",
+      "normalization": "operator-adapter",
+      "source_file": [
+        "e7_audit_per_layer.json"
+      ],
+      "generating_script": [
+        "examples/e7/audit_community_merges.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "gate.bf16_merged_storage.median": {
+      "value": 0.003336362075060606,
+      "definition": "median over the 18 expert layers of the same quantity",
+      "normalization": "operator-adapter",
+      "source_file": [
+        "e7_audit_per_layer.json"
+      ],
+      "generating_script": [
+        "examples/e7/audit_community_merges.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "gate.bf16_merged_storage.gate_multiple": {
+      "value": 391.2365529686212,
+      "definition": "worst / 1e-5",
+      "normalization": "operator-adapter",
+      "source_file": [
+        "e7_audit_per_layer.json"
+      ],
+      "generating_script": [
+        "examples/e7/audit_community_merges.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "gate.bf16_merged_storage.verdict": {
+      "value": "ABORT",
+      "definition": "PASS iff worst <= 1e-5",
+      "normalization": "operator-adapter",
+      "source_file": [
+        "e7_audit_per_layer.json"
+      ],
+      "generating_script": [
+        "examples/e7/audit_community_merges.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "gate.head_layout_permuted.worst": {
+      "value": 1.839241862297058,
+      "definition": "max over the 18 expert layers of ||merged(x) - runtime_adapter(x)||_F / ||runtime_adapter(x)||_F, x ~ RandomState(0), B=T=2",
+      "normalization": "operator-adapter",
+      "source_file": [
+        "e7_audit_per_layer.json"
+      ],
+      "generating_script": [
+        "examples/e7/audit_community_merges.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": "min 0.848022, median 1.27128"
+    },
+    "gate.head_layout_permuted.min": {
+      "value": 0.8480222821235657,
+      "definition": "min over the 18 expert layers of the same quantity",
+      "normalization": "operator-adapter",
+      "source_file": [
+        "e7_audit_per_layer.json"
+      ],
+      "generating_script": [
+        "examples/e7/audit_community_merges.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "gate.head_layout_permuted.median": {
+      "value": 1.271280825138092,
+      "definition": "median over the 18 expert layers of the same quantity",
+      "normalization": "operator-adapter",
+      "source_file": [
+        "e7_audit_per_layer.json"
+      ],
+      "generating_script": [
+        "examples/e7/audit_community_merges.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "gate.head_layout_permuted.gate_multiple": {
+      "value": 183924.18622970578,
+      "definition": "worst / 1e-5",
+      "normalization": "operator-adapter",
+      "source_file": [
+        "e7_audit_per_layer.json"
+      ],
+      "generating_script": [
+        "examples/e7/audit_community_merges.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "gate.head_layout_permuted.verdict": {
+      "value": "ABORT",
+      "definition": "PASS iff worst <= 1e-5",
+      "normalization": "operator-adapter",
+      "source_file": [
+        "e7_audit_per_layer.json"
+      ],
+      "generating_script": [
+        "examples/e7/audit_community_merges.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "figure.per_layer_arrays": {
+      "value": {
+        "depth": 18,
+        "rules": {
+          "ours (exporter)": [
+            8.505090818289318e-07,
+            8.892398568605131e-07,
+            9.42332746944885e-07,
+            9.458523209104897e-07,
+            1.3139976999809733e-06,
+            1.2568410738822422e-06,
+            8.490379741488141e-07,
+            1.252684228347789e-06,
+            8.69917755608185e-07,
+            1.4465495041804388e-06,
+            1.1191694966328214e-06,
+            9.68282506619289e-07,
+            1.263587591893156e-06,
+            1.2540867828647606e-06,
+            1.1831767778858193e-06,
+            1.1565517752387677e-06,
+            9.141330110651325e-07,
+            9.912168934533838e-07
+          ],
+          "tqb-web/openpi-lora-merge": [
+            8.505090818289318e-07,
+            8.892398568605131e-07,
+            9.42332746944885e-07,
+            9.458523209104897e-07,
+            1.3139976999809733e-06,
+            1.2568410738822422e-06,
+            8.490379741488141e-07,
+            1.252684228347789e-06,
+            8.69917755608185e-07,
+            1.4465495041804388e-06,
+            1.1191694966328214e-06,
+            9.68282506619289e-07,
+            1.263587591893156e-06,
+            1.2540867828647606e-06,
+            1.1831767778858193e-06,
+            1.1565517752387677e-06,
+            9.141330110651325e-07,
+            9.912168934533838e-07
+          ],
+          "kianhk6/IMLE-VLA": [
+            8.505090818289318e-07,
+            8.892398568605131e-07,
+            9.42332746944885e-07,
+            9.458523209104897e-07,
+            1.3139976999809733e-06,
+            1.2568410738822422e-06,
+            8.490379741488141e-07,
+            1.252684228347789e-06,
+            8.69917755608185e-07,
+            1.4465495041804388e-06,
+            1.1191694966328214e-06,
+            9.68282506619289e-07,
+            1.263587591893156e-06,
+            1.2540867828647606e-06,
+            1.1831767778858193e-06,
+            1.1565517752387677e-06,
+            9.141330110651325e-07,
+            9.912168934533838e-07
+          ],
+          "luo-jingw/VLA_AGENT": [
+            8.55940868405014e-07,
+            8.894162419892382e-07,
+            9.485451641921827e-07,
+            9.422537914360873e-07,
+            1.3096416751068318e-06,
+            1.2471948593884008e-06,
+            8.485108651257178e-07,
+            1.2626425132111763e-06,
+            8.823438406579953e-07,
+            1.4466053244177601e-06,
+            1.1185856010342832e-06,
+            9.674132570580696e-07,
+            1.259768055206223e-06,
+            1.242021426151041e-06,
+            1.1855886441480834e-06,
+            1.1568263289518654e-06,
+            9.060936463356484e-07,
+            1.0004121122619836e-06
+          ],
+          "ordinary per-head (shipped)": [
+            0.8981431126594543,
+            0.8903174996376038,
+            0.8979388475418091,
+            0.9019685387611389,
+            0.9120299220085144,
+            0.9250768423080444,
+            0.8889432549476624,
+            0.9060874581336975,
+            0.8891039490699768,
+            0.9172036051750183,
+            0.8918539881706238,
+            0.8993854522705078,
+            0.9009460210800171,
+            0.9062391519546509,
+            0.9080492258071899,
+            0.8965353965759277,
+            0.9070782661437988,
+            0.888550341129303
+          ]
+        },
+        "mutations": {
+          "adapter dropped": [
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "orphan-axis per-head": [
+            0.8981431126594543,
+            0.8903174996376038,
+            0.8979388475418091,
+            0.9019685387611389,
+            0.9120299220085144,
+            0.9250768423080444,
+            0.8889432549476624,
+            0.9060874581336975,
+            0.8891039490699768,
+            0.9172036051750183,
+            0.8918539881706238,
+            0.8993854522705078,
+            0.9009460210800171,
+            0.9062391519546509,
+            0.9080492258071899,
+            0.8965353965759277,
+            0.9070782661437988,
+            0.888550341129303
+          ],
+          "alpha/sqrt(rank) scale": [
+            2.999999761581421,
+            2.999999523162842,
+            2.999999761581421,
+            2.9999985694885254,
+            2.999998092651367,
+            3.0000007152557373,
+            3.000000476837158,
+            3.000000476837158,
+            3.000000238418579,
+            2.999999761581421,
+            2.9999988079071045,
+            2.9999990463256836,
+            3.0000009536743164,
+            3.0000007152557373,
+            3.0,
+            2.9999990463256836,
+            3.0,
+            2.999999761581421
+          ],
+          "bf16 merged storage": [
+            0.003153735538944602,
+            0.0033394312486052513,
+            0.0033271540887653828,
+            0.0033332929015159607,
+            0.003572306130081415,
+            0.0039123655296862125,
+            0.003129778429865837,
+            0.0035837707109749317,
+            0.0030622782651335,
+            0.003663464216515422,
+            0.003082234412431717,
+            0.003265964100137353,
+            0.0034511524718254805,
+            0.003477762918919325,
+            0.0033914376981556416,
+            0.0032599952537566423,
+            0.003582687582820654,
+            0.003298599971458316
+          ],
+          "head layout permuted": [
+            1.4270601272583008,
+            1.0131083726882935,
+            1.1007620096206665,
+            1.2901626825332642,
+            1.839241862297058,
+            1.5455631017684937,
+            0.9388265013694763,
+            1.4579799175262451,
+            1.0889049768447876,
+            1.2895474433898926,
+            0.8480222821235657,
+            1.2836648225784302,
+            1.258896827697754,
+            1.477020502090454,
+            1.1449416875839233,
+            1.1997747421264648,
+            1.3621762990951538,
+            1.0987248420715332
+          ]
+        }
+      },
+      "definition": "the 18-layer arrays the gate-verdict figure plots, copied verbatim from the dump so that figure scripts can read the ledger alone",
+      "normalization": "operator-adapter",
+      "source_file": [
+        "e7_audit_per_layer.json"
+      ],
+      "generating_script": [
+        "examples/e7/audit_community_merges.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "weight.adapter_over_base.median": {
+      "value": 0.0669618395303131,
+      "definition": "||delta_derived||_F / ||W_base||_F, median over 18 layers",
+      "normalization": "weight",
+      "source_file": [
+        "e7_audit_per_layer.json"
+      ],
+      "generating_script": [
+        "examples/e7/audit_community_merges.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": "min 0.06269, max 0.08781"
+    },
+    "probe.reconciliation": {
+      "value": {
+        "ours (exporter)": {
+          "probe_layers": [
+            0,
+            9,
+            17
+          ],
+          "summary_file_values": {
+            "0": 8.505090818289318e-07,
+            "9": 1.126912934523716e-06,
+            "17": 1.2608996939889039e-06
+          },
+          "dump_values_same_layers": {
+            "0": 8.505090818289318e-07,
+            "9": 1.4465495041804388e-06,
+            "17": 9.912168934533838e-07
+          },
+          "max_abs_diff": 3.196365696567227e-07,
+          "summary_worst": 1.2608996939889039e-06,
+          "dump_worst_18_layers": 1.4465495041804388e-06
+        },
+        "tqb-web/openpi-lora-merge": {
+          "probe_layers": [
+            0,
+            9,
+            17
+          ],
+          "summary_file_values": {
+            "0": 8.505090818289318e-07,
+            "9": 1.126912934523716e-06,
+            "17": 1.2608996939889039e-06
+          },
+          "dump_values_same_layers": {
+            "0": 8.505090818289318e-07,
+            "9": 1.4465495041804388e-06,
+            "17": 9.912168934533838e-07
+          },
+          "max_abs_diff": 3.196365696567227e-07,
+          "summary_worst": 1.2608996939889039e-06,
+          "dump_worst_18_layers": 1.4465495041804388e-06
+        },
+        "kianhk6/IMLE-VLA": {
+          "probe_layers": [
+            0,
+            9,
+            17
+          ],
+          "summary_file_values": {
+            "0": 8.505090818289318e-07,
+            "9": 1.126912934523716e-06,
+            "17": 1.2608996939889039e-06
+          },
+          "dump_values_same_layers": {
+            "0": 8.505090818289318e-07,
+            "9": 1.4465495041804388e-06,
+            "17": 9.912168934533838e-07
+          },
+          "max_abs_diff": 3.196365696567227e-07,
+          "summary_worst": 1.2608996939889039e-06,
+          "dump_worst_18_layers": 1.4465495041804388e-06
+        },
+        "luo-jingw/VLA_AGENT": {
+          "probe_layers": [
+            0,
+            9,
+            17
+          ],
+          "summary_file_values": {
+            "0": 8.55940868405014e-07,
+            "9": 1.129212137129798e-06,
+            "17": 1.2715290722553618e-06
+          },
+          "dump_values_same_layers": {
+            "0": 8.55940868405014e-07,
+            "9": 1.4466053244177601e-06,
+            "17": 1.0004121122619836e-06
+          },
+          "max_abs_diff": 3.1739318728796206e-07,
+          "summary_worst": 1.2715290722553618e-06,
+          "dump_worst_18_layers": 1.4466053244177601e-06
+        },
+        "ordinary per-head (shipped)": {
+          "probe_layers": [
+            0,
+            9,
+            17
+          ],
+          "summary_file_values": {
+            "0": 0.8981431126594543,
+            "9": 0.9037421345710754,
+            "17": 0.8956598043441772
+          },
+          "dump_values_same_layers": {
+            "0": 0.8981431126594543,
+            "9": 0.9172036051750183,
+            "17": 0.888550341129303
+          },
+          "max_abs_diff": 0.013461470603942871,
+          "summary_worst": 0.9037421345710754,
+          "dump_worst_18_layers": 0.9250768423080444
+        }
+      },
+      "definition": "the three-layer summary probe re-evaluated against the 18-layer dump at the same layers; a non-zero max_abs_diff means the two draws consumed different random state",
+      "normalization": "operator-adapter",
+      "source_file": [
+        "e7_audit_per_layer.json",
+        "e7_community_merge_audit.json"
+      ],
+      "generating_script": [
+        "examples/e7/audit_community_merges.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": "the 18-layer dump is authoritative; the summary file must not be cited"
+    },
+    "theorem1.real.O1.preserved_median": {
+      "value": 1.0,
+      "definition": "<delta_ordinary, delta_derived> / <delta_derived, delta_derived>, median",
+      "normalization": "weight",
+      "source_file": [
+        "e7_theorem1_generalization.json"
+      ],
+      "generating_script": [
+        "examples/e7/theorem1_generalization.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": "MHA out-proj  N=1, n=144; theory 1/|O| = 1.00000"
+    },
+    "theorem1.real.O1.preserved_min": {
+      "value": 1.0,
+      "definition": "same, minimum",
+      "normalization": "weight",
+      "source_file": [
+        "e7_theorem1_generalization.json"
+      ],
+      "generating_script": [
+        "examples/e7/theorem1_generalization.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "theorem1.real.O1.preserved_max": {
+      "value": 1.0,
+      "definition": "same, maximum",
+      "normalization": "weight",
+      "source_file": [
+        "e7_theorem1_generalization.json"
+      ],
+      "generating_script": [
+        "examples/e7/theorem1_generalization.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "theorem1.real.O1.rel_weight_median": {
+      "value": 0.0,
+      "definition": "||delta_ordinary - delta_derived||_F / ||delta_derived||_F, median",
+      "normalization": "weight",
+      "source_file": [
+        "e7_theorem1_generalization.json"
+      ],
+      "generating_script": [
+        "examples/e7/theorem1_generalization.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": "theory sqrt(1-1/|O|) = 0.00000"
+    },
+    "theorem1.real.O1.gate_multiple": {
+      "value": 0.0,
+      "definition": "worst / 1e-5",
+      "normalization": "operator-adapter",
+      "source_file": [
+        "e7_theorem1_generalization.json"
+      ],
+      "generating_script": [
+        "examples/e7/theorem1_generalization.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "theorem1.real.O2.preserved_median": {
+      "value": 0.4997866822889976,
+      "definition": "<delta_ordinary, delta_derived> / <delta_derived, delta_derived>, median",
+      "normalization": "weight",
+      "source_file": [
+        "e7_theorem1_generalization.json"
+      ],
+      "generating_script": [
+        "examples/e7/theorem1_generalization.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": "MHA out-proj  N=2, n=72; theory 1/|O| = 0.50000"
+    },
+    "theorem1.real.O2.preserved_min": {
+      "value": 0.4973713263771243,
+      "definition": "same, minimum",
+      "normalization": "weight",
+      "source_file": [
+        "e7_theorem1_generalization.json"
+      ],
+      "generating_script": [
+        "examples/e7/theorem1_generalization.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "theorem1.real.O2.preserved_max": {
+      "value": 0.5021067229154172,
+      "definition": "same, maximum",
+      "normalization": "weight",
+      "source_file": [
+        "e7_theorem1_generalization.json"
+      ],
+      "generating_script": [
+        "examples/e7/theorem1_generalization.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "theorem1.real.O2.rel_weight_median": {
+      "value": 0.6523207751251886,
+      "definition": "||delta_ordinary - delta_derived||_F / ||delta_derived||_F, median",
+      "normalization": "weight",
+      "source_file": [
+        "e7_theorem1_generalization.json"
+      ],
+      "generating_script": [
+        "examples/e7/theorem1_generalization.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": "theory sqrt(1-1/|O|) = 0.70711"
+    },
+    "theorem1.real.O2.gate_multiple": {
+      "value": 78280.96674516673,
+      "definition": "worst / 1e-5",
+      "normalization": "operator-adapter",
+      "source_file": [
+        "e7_theorem1_generalization.json"
+      ],
+      "generating_script": [
+        "examples/e7/theorem1_generalization.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "theorem1.real.O4.preserved_median": {
+      "value": 0.24999082839870163,
+      "definition": "<delta_ordinary, delta_derived> / <delta_derived, delta_derived>, median",
+      "normalization": "weight",
+      "source_file": [
+        "e7_theorem1_generalization.json"
+      ],
+      "generating_script": [
+        "examples/e7/theorem1_generalization.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": "MHA out-proj  N=4, n=36; theory 1/|O| = 0.25000"
+    },
+    "theorem1.real.O4.preserved_min": {
+      "value": 0.24826027610350931,
+      "definition": "same, minimum",
+      "normalization": "weight",
+      "source_file": [
+        "e7_theorem1_generalization.json"
+      ],
+      "generating_script": [
+        "examples/e7/theorem1_generalization.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "theorem1.real.O4.preserved_max": {
+      "value": 0.2513851707116275,
+      "definition": "same, maximum",
+      "normalization": "weight",
+      "source_file": [
+        "e7_theorem1_generalization.json"
+      ],
+      "generating_script": [
+        "examples/e7/theorem1_generalization.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "theorem1.real.O4.rel_weight_median": {
+      "value": 0.8146009883553513,
+      "definition": "||delta_ordinary - delta_derived||_F / ||delta_derived||_F, median",
+      "normalization": "weight",
+      "source_file": [
+        "e7_theorem1_generalization.json"
+      ],
+      "generating_script": [
+        "examples/e7/theorem1_generalization.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": "theory sqrt(1-1/|O|) = 0.86603"
+    },
+    "theorem1.real.O4.gate_multiple": {
+      "value": 85409.68950744564,
+      "definition": "worst / 1e-5",
+      "normalization": "operator-adapter",
+      "source_file": [
+        "e7_theorem1_generalization.json"
+      ],
+      "generating_script": [
+        "examples/e7/theorem1_generalization.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "theorem1.real.O8.preserved_median": {
+      "value": 0.12499222404771357,
+      "definition": "<delta_ordinary, delta_derived> / <delta_derived, delta_derived>, median",
+      "normalization": "weight",
+      "source_file": [
+        "e7_theorem1_generalization.json"
+      ],
+      "generating_script": [
+        "examples/e7/theorem1_generalization.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": "two-axis  P=4 Q=2, n=18; theory 1/|O| = 0.12500"
+    },
+    "theorem1.real.O8.preserved_min": {
+      "value": 0.12414672479282757,
+      "definition": "same, minimum",
+      "normalization": "weight",
+      "source_file": [
+        "e7_theorem1_generalization.json"
+      ],
+      "generating_script": [
+        "examples/e7/theorem1_generalization.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "theorem1.real.O8.preserved_max": {
+      "value": 0.12546159216311914,
+      "definition": "same, maximum",
+      "normalization": "weight",
+      "source_file": [
+        "e7_theorem1_generalization.json"
+      ],
+      "generating_script": [
+        "examples/e7/theorem1_generalization.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "theorem1.real.O8.rel_weight_median": {
+      "value": 0.8977694349909143,
+      "definition": "||delta_ordinary - delta_derived||_F / ||delta_derived||_F, median",
+      "normalization": "weight",
+      "source_file": [
+        "e7_theorem1_generalization.json"
+      ],
+      "generating_script": [
+        "examples/e7/theorem1_generalization.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": "theory sqrt(1-1/|O|) = 0.93541"
+    },
+    "theorem1.real.O8.gate_multiple": {
+      "value": 91727.55999082468,
+      "definition": "worst / 1e-5",
+      "normalization": "operator-adapter",
+      "source_file": [
+        "e7_theorem1_generalization.json"
+      ],
+      "generating_script": [
+        "examples/e7/theorem1_generalization.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "theorem1.theory.O1.inv_O": {
+      "value": 1.0,
+      "definition": "1/|O| -- the limit of `preserved`",
+      "normalization": "none",
+      "source_file": [
+        "e7_theorem1_generalization.json"
+      ],
+      "generating_script": [
+        "examples/e7/theorem1_generalization.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "theorem1.theory.O1.sqrt_1_minus_inv_O": {
+      "value": 0.0,
+      "definition": "sqrt(1 - 1/|O|) -- the limit of the RELATIVE error",
+      "normalization": "none",
+      "source_file": [
+        "e7_theorem1_generalization.json"
+      ],
+      "generating_script": [
+        "examples/e7/theorem1_generalization.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "theorem1.theory.O2.inv_O": {
+      "value": 0.5,
+      "definition": "1/|O| -- the limit of `preserved`",
+      "normalization": "none",
+      "source_file": [
+        "e7_theorem1_generalization.json"
+      ],
+      "generating_script": [
+        "examples/e7/theorem1_generalization.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "theorem1.theory.O2.sqrt_1_minus_inv_O": {
+      "value": 0.7071067811865476,
+      "definition": "sqrt(1 - 1/|O|) -- the limit of the RELATIVE error",
+      "normalization": "none",
+      "source_file": [
+        "e7_theorem1_generalization.json"
+      ],
+      "generating_script": [
+        "examples/e7/theorem1_generalization.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "theorem1.theory.O4.inv_O": {
+      "value": 0.25,
+      "definition": "1/|O| -- the limit of `preserved`",
+      "normalization": "none",
+      "source_file": [
+        "e7_theorem1_generalization.json"
+      ],
+      "generating_script": [
+        "examples/e7/theorem1_generalization.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "theorem1.theory.O4.sqrt_1_minus_inv_O": {
+      "value": 0.8660254037844386,
+      "definition": "sqrt(1 - 1/|O|) -- the limit of the RELATIVE error",
+      "normalization": "none",
+      "source_file": [
+        "e7_theorem1_generalization.json"
+      ],
+      "generating_script": [
+        "examples/e7/theorem1_generalization.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "theorem1.theory.O8.inv_O": {
+      "value": 0.125,
+      "definition": "1/|O| -- the limit of `preserved`",
+      "normalization": "none",
+      "source_file": [
+        "e7_theorem1_generalization.json"
+      ],
+      "generating_script": [
+        "examples/e7/theorem1_generalization.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "theorem1.theory.O8.sqrt_1_minus_inv_O": {
+      "value": 0.9354143466934853,
+      "definition": "sqrt(1 - 1/|O|) -- the limit of the RELATIVE error",
+      "normalization": "none",
+      "source_file": [
+        "e7_theorem1_generalization.json"
+      ],
+      "generating_script": [
+        "examples/e7/theorem1_generalization.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "theorem1.synth.2.preserved_mean": {
+      "value": 0.4999536481745919,
+      "definition": "preserved, mean over 200 i.i.d. draws",
+      "normalization": "weight",
+      "source_file": [
+        "e7_theorem1_generalization.json"
+      ],
+      "generating_script": [
+        "examples/e7/theorem1_generalization.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": "|O| = 2, theory 1/|O| = 0.50000"
+    },
+    "theorem1.synth.2.rel_weight_mean": {
+      "value": 0.7074999438547942,
+      "definition": "rel (weight), mean over 200 i.i.d. draws",
+      "normalization": "weight",
+      "source_file": [
+        "e7_theorem1_generalization.json"
+      ],
+      "generating_script": [
+        "examples/e7/theorem1_generalization.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": "sd 0.0091; theory sqrt(1-1/|O|) = 0.70711"
+    },
+    "theorem1.synth.2.theory_inv_O": {
+      "value": 0.5,
+      "definition": "1/|O|",
+      "normalization": "none",
+      "source_file": [
+        "e7_theorem1_generalization.json"
+      ],
+      "generating_script": [
+        "examples/e7/theorem1_generalization.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "theorem1.synth.2.theory_sqrt": {
+      "value": 0.7071067811865476,
+      "definition": "sqrt(1 - 1/|O|)",
+      "normalization": "none",
+      "source_file": [
+        "e7_theorem1_generalization.json"
+      ],
+      "generating_script": [
+        "examples/e7/theorem1_generalization.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "theorem1.synth.4.preserved_mean": {
+      "value": 0.25001598359562854,
+      "definition": "preserved, mean over 200 i.i.d. draws",
+      "normalization": "weight",
+      "source_file": [
+        "e7_theorem1_generalization.json"
+      ],
+      "generating_script": [
+        "examples/e7/theorem1_generalization.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": "|O| = 4, theory 1/|O| = 0.25000"
+    },
+    "theorem1.synth.4.rel_weight_mean": {
+      "value": 0.8656750637986903,
+      "definition": "rel (weight), mean over 200 i.i.d. draws",
+      "normalization": "weight",
+      "source_file": [
+        "e7_theorem1_generalization.json"
+      ],
+      "generating_script": [
+        "examples/e7/theorem1_generalization.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": "sd 0.0044; theory sqrt(1-1/|O|) = 0.86603"
+    },
+    "theorem1.synth.4.theory_inv_O": {
+      "value": 0.25,
+      "definition": "1/|O|",
+      "normalization": "none",
+      "source_file": [
+        "e7_theorem1_generalization.json"
+      ],
+      "generating_script": [
+        "examples/e7/theorem1_generalization.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "theorem1.synth.4.theory_sqrt": {
+      "value": 0.8660254037844386,
+      "definition": "sqrt(1 - 1/|O|)",
+      "normalization": "none",
+      "source_file": [
+        "e7_theorem1_generalization.json"
+      ],
+      "generating_script": [
+        "examples/e7/theorem1_generalization.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "theorem1.synth.8.preserved_mean": {
+      "value": 0.12491307194719604,
+      "definition": "preserved, mean over 200 i.i.d. draws",
+      "normalization": "weight",
+      "source_file": [
+        "e7_theorem1_generalization.json"
+      ],
+      "generating_script": [
+        "examples/e7/theorem1_generalization.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": "|O| = 8, theory 1/|O| = 0.12500"
+    },
+    "theorem1.synth.8.rel_weight_mean": {
+      "value": 0.935526075451985,
+      "definition": "rel (weight), mean over 200 i.i.d. draws",
+      "normalization": "weight",
+      "source_file": [
+        "e7_theorem1_generalization.json"
+      ],
+      "generating_script": [
+        "examples/e7/theorem1_generalization.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": "sd 0.0023; theory sqrt(1-1/|O|) = 0.93541"
+    },
+    "theorem1.synth.8.theory_inv_O": {
+      "value": 0.125,
+      "definition": "1/|O|",
+      "normalization": "none",
+      "source_file": [
+        "e7_theorem1_generalization.json"
+      ],
+      "generating_script": [
+        "examples/e7/theorem1_generalization.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "theorem1.synth.8.theory_sqrt": {
+      "value": 0.9354143466934853,
+      "definition": "sqrt(1 - 1/|O|)",
+      "normalization": "none",
+      "source_file": [
+        "e7_theorem1_generalization.json"
+      ],
+      "generating_script": [
+        "examples/e7/theorem1_generalization.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "theorem1.synth.12.preserved_mean": {
+      "value": 0.08333992804859904,
+      "definition": "preserved, mean over 200 i.i.d. draws",
+      "normalization": "weight",
+      "source_file": [
+        "e7_theorem1_generalization.json"
+      ],
+      "generating_script": [
+        "examples/e7/theorem1_generalization.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": "|O| = 12, theory 1/|O| = 0.08333"
+    },
+    "theorem1.synth.12.rel_weight_mean": {
+      "value": 0.9575452278531772,
+      "definition": "rel (weight), mean over 200 i.i.d. draws",
+      "normalization": "weight",
+      "source_file": [
+        "e7_theorem1_generalization.json"
+      ],
+      "generating_script": [
+        "examples/e7/theorem1_generalization.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": "sd 0.0016; theory sqrt(1-1/|O|) = 0.95743"
+    },
+    "theorem1.synth.12.theory_inv_O": {
+      "value": 0.08333333333333333,
+      "definition": "1/|O|",
+      "normalization": "none",
+      "source_file": [
+        "e7_theorem1_generalization.json"
+      ],
+      "generating_script": [
+        "examples/e7/theorem1_generalization.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "theorem1.synth.12.theory_sqrt": {
+      "value": 0.9574271077563381,
+      "definition": "sqrt(1 - 1/|O|)",
+      "normalization": "none",
+      "source_file": [
+        "e7_theorem1_generalization.json"
+      ],
+      "generating_script": [
+        "examples/e7/theorem1_generalization.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "theorem1.synth.16.preserved_mean": {
+      "value": 0.06255663949430451,
+      "definition": "preserved, mean over 200 i.i.d. draws",
+      "normalization": "weight",
+      "source_file": [
+        "e7_theorem1_generalization.json"
+      ],
+      "generating_script": [
+        "examples/e7/theorem1_generalization.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": "|O| = 16, theory 1/|O| = 0.06250"
+    },
+    "theorem1.synth.16.rel_weight_mean": {
+      "value": 0.9682335623652994,
+      "definition": "rel (weight), mean over 200 i.i.d. draws",
+      "normalization": "weight",
+      "source_file": [
+        "e7_theorem1_generalization.json"
+      ],
+      "generating_script": [
+        "examples/e7/theorem1_generalization.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": "sd 0.0012; theory sqrt(1-1/|O|) = 0.96825"
+    },
+    "theorem1.synth.16.theory_inv_O": {
+      "value": 0.0625,
+      "definition": "1/|O|",
+      "normalization": "none",
+      "source_file": [
+        "e7_theorem1_generalization.json"
+      ],
+      "generating_script": [
+        "examples/e7/theorem1_generalization.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "theorem1.synth.16.theory_sqrt": {
+      "value": 0.9682458365518543,
+      "definition": "sqrt(1 - 1/|O|)",
+      "normalization": "none",
+      "source_file": [
+        "e7_theorem1_generalization.json"
+      ],
+      "generating_script": [
+        "examples/e7/theorem1_generalization.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "theorem1.synth.32.preserved_mean": {
+      "value": 0.03126213592039598,
+      "definition": "preserved, mean over 200 i.i.d. draws",
+      "normalization": "weight",
+      "source_file": [
+        "e7_theorem1_generalization.json"
+      ],
+      "generating_script": [
+        "examples/e7/theorem1_generalization.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": "|O| = 32, theory 1/|O| = 0.03125"
+    },
+    "theorem1.synth.32.rel_weight_mean": {
+      "value": 0.9843152763894862,
+      "definition": "rel (weight), mean over 200 i.i.d. draws",
+      "normalization": "weight",
+      "source_file": [
+        "e7_theorem1_generalization.json"
+      ],
+      "generating_script": [
+        "examples/e7/theorem1_generalization.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": "sd 0.0006; theory sqrt(1-1/|O|) = 0.98425"
+    },
+    "theorem1.synth.32.theory_inv_O": {
+      "value": 0.03125,
+      "definition": "1/|O|",
+      "normalization": "none",
+      "source_file": [
+        "e7_theorem1_generalization.json"
+      ],
+      "generating_script": [
+        "examples/e7/theorem1_generalization.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "theorem1.synth.32.theory_sqrt": {
+      "value": 0.9842509842514764,
+      "definition": "sqrt(1 - 1/|O|)",
+      "normalization": "none",
+      "source_file": [
+        "e7_theorem1_generalization.json"
+      ],
+      "generating_script": [
+        "examples/e7/theorem1_generalization.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "theorem1.synth.64.preserved_mean": {
+      "value": 0.015606712483279708,
+      "definition": "preserved, mean over 200 i.i.d. draws",
+      "normalization": "weight",
+      "source_file": [
+        "e7_theorem1_generalization.json"
+      ],
+      "generating_script": [
+        "examples/e7/theorem1_generalization.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": "|O| = 64, theory 1/|O| = 0.01562"
+    },
+    "theorem1.synth.64.rel_weight_mean": {
+      "value": 0.9921678082487214,
+      "definition": "rel (weight), mean over 200 i.i.d. draws",
+      "normalization": "weight",
+      "source_file": [
+        "e7_theorem1_generalization.json"
+      ],
+      "generating_script": [
+        "examples/e7/theorem1_generalization.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": "sd 0.0003; theory sqrt(1-1/|O|) = 0.99216"
+    },
+    "theorem1.synth.64.theory_inv_O": {
+      "value": 0.015625,
+      "definition": "1/|O|",
+      "normalization": "none",
+      "source_file": [
+        "e7_theorem1_generalization.json"
+      ],
+      "generating_script": [
+        "examples/e7/theorem1_generalization.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "theorem1.synth.64.theory_sqrt": {
+      "value": 0.9921567416492215,
+      "definition": "sqrt(1 - 1/|O|)",
+      "normalization": "none",
+      "source_file": [
+        "e7_theorem1_generalization.json"
+      ],
+      "generating_script": [
+        "examples/e7/theorem1_generalization.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "theorem1.synth.2x4.preserved_mean": {
+      "value": 0.12491307194719604,
+      "definition": "preserved, mean over 200 i.i.d. draws",
+      "normalization": "weight",
+      "source_file": [
+        "e7_theorem1_generalization.json"
+      ],
+      "generating_script": [
+        "examples/e7/theorem1_generalization.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": "|O| = 8, theory 1/|O| = 0.12500"
+    },
+    "theorem1.synth.2x4.rel_weight_mean": {
+      "value": 0.935526075451985,
+      "definition": "rel (weight), mean over 200 i.i.d. draws",
+      "normalization": "weight",
+      "source_file": [
+        "e7_theorem1_generalization.json"
+      ],
+      "generating_script": [
+        "examples/e7/theorem1_generalization.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": "sd 0.0023; theory sqrt(1-1/|O|) = 0.93541"
+    },
+    "theorem1.synth.2x4.theory_inv_O": {
+      "value": 0.125,
+      "definition": "1/|O|",
+      "normalization": "none",
+      "source_file": [
+        "e7_theorem1_generalization.json"
+      ],
+      "generating_script": [
+        "examples/e7/theorem1_generalization.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "theorem1.synth.2x4.theory_sqrt": {
+      "value": 0.9354143466934853,
+      "definition": "sqrt(1 - 1/|O|)",
+      "normalization": "none",
+      "source_file": [
+        "e7_theorem1_generalization.json"
+      ],
+      "generating_script": [
+        "examples/e7/theorem1_generalization.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "theorem1.synth.4x8.preserved_mean": {
+      "value": 0.03126213592039598,
+      "definition": "preserved, mean over 200 i.i.d. draws",
+      "normalization": "weight",
+      "source_file": [
+        "e7_theorem1_generalization.json"
+      ],
+      "generating_script": [
+        "examples/e7/theorem1_generalization.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": "|O| = 32, theory 1/|O| = 0.03125"
+    },
+    "theorem1.synth.4x8.rel_weight_mean": {
+      "value": 0.9843152763894862,
+      "definition": "rel (weight), mean over 200 i.i.d. draws",
+      "normalization": "weight",
+      "source_file": [
+        "e7_theorem1_generalization.json"
+      ],
+      "generating_script": [
+        "examples/e7/theorem1_generalization.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": "sd 0.0006; theory sqrt(1-1/|O|) = 0.98425"
+    },
+    "theorem1.synth.4x8.theory_inv_O": {
+      "value": 0.03125,
+      "definition": "1/|O|",
+      "normalization": "none",
+      "source_file": [
+        "e7_theorem1_generalization.json"
+      ],
+      "generating_script": [
+        "examples/e7/theorem1_generalization.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "theorem1.synth.4x8.theory_sqrt": {
+      "value": 0.9842509842514764,
+      "definition": "sqrt(1 - 1/|O|)",
+      "normalization": "none",
+      "source_file": [
+        "e7_theorem1_generalization.json"
+      ],
+      "generating_script": [
+        "examples/e7/theorem1_generalization.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "theorem1.sqrt_form.N8": {
+      "value": 0.9354143466934853,
+      "definition": "sqrt(1 - 1/N) at N=8 -- the i.i.d. limit of the RELATIVE error, not 1-1/N",
+      "normalization": "none",
+      "source_file": [
+        "e7_theorem1_generalization.json"
+      ],
+      "generating_script": [
+        "examples/e7/theorem1_generalization.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": "1 - 1/N = 0.875 is the SQUARED relative error, and 1 - preserved"
+    },
+    "theorem1.sqrt_form.N16": {
+      "value": 0.9682458365518543,
+      "definition": "sqrt(1 - 1/N) at N=16",
+      "normalization": "none",
+      "source_file": [
+        "e7_theorem1_generalization.json"
+      ],
+      "generating_script": [
+        "examples/e7/theorem1_generalization.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "n16.preserved_median": {
+      "value": 0.06249523646519305,
+      "definition": "preserved, median over the 5 adapted SigLIP blocks",
+      "normalization": "weight",
+      "source_file": [
+        "e7_n16_siglip_lora.json"
+      ],
+      "generating_script": [
+        "examples/e7/n16_siglip_lora.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": "theory 1/N = 0.06250; N=16"
+    },
+    "n16.rel_weight_median": {
+      "value": 0.937865451166909,
+      "definition": "||delta_ord - delta_der||_F / ||delta_der||_F, median over 5 blocks",
+      "normalization": "weight",
+      "source_file": [
+        "e7_n16_siglip_lora.json"
+      ],
+      "generating_script": [
+        "examples/e7/n16_siglip_lora.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": "theory sqrt(1-1/N) = 0.96825"
+    },
+    "n16.preserved_min": {
+      "value": 0.06248216409304458,
+      "definition": "preserved, min over 5 blocks",
+      "normalization": "weight",
+      "source_file": [
+        "e7_n16_siglip_lora.json"
+      ],
+      "generating_script": [
+        "examples/e7/n16_siglip_lora.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "n16.preserved_max": {
+      "value": 0.06260129478662985,
+      "definition": "preserved, max over 5 blocks",
+      "normalization": "weight",
+      "source_file": [
+        "e7_n16_siglip_lora.json"
+      ],
+      "generating_script": [
+        "examples/e7/n16_siglip_lora.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "n16.rel_weight_min": {
+      "value": 0.9376687378386758,
+      "definition": "rel (weight), min over 5 blocks",
+      "normalization": "weight",
+      "source_file": [
+        "e7_n16_siglip_lora.json"
+      ],
+      "generating_script": [
+        "examples/e7/n16_siglip_lora.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "n16.rel_weight_max": {
+      "value": 0.9409080615859303,
+      "definition": "rel (weight), max over 5 blocks",
+      "normalization": "weight",
+      "source_file": [
+        "e7_n16_siglip_lora.json"
+      ],
+      "generating_script": [
+        "examples/e7/n16_siglip_lora.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "n16.gate.worst": {
+      "value": 0.9409839565841999,
+      "definition": "max over the 5 adapted blocks",
+      "normalization": "operator-adapter",
+      "source_file": [
+        "e7_n16_siglip_lora.json"
+      ],
+      "generating_script": [
+        "examples/e7/n16_siglip_lora.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "n16.gate.gate_multiple": {
+      "value": 94098.39565841998,
+      "definition": "worst / 1e-5",
+      "normalization": "operator-adapter",
+      "source_file": [
+        "e7_n16_siglip_lora.json"
+      ],
+      "generating_script": [
+        "examples/e7/n16_siglip_lora.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "n16.val_accuracy": {
+      "value": 0.90625,
+      "definition": "19-way task-id accuracy on 512 held-out frames after training the adapter",
+      "normalization": "none",
+      "source_file": [
+        "e7_n16_siglip_lora.json"
+      ],
+      "generating_script": [
+        "examples/e7/n16_siglip_lora.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": "init 0.113; lora_b moved 1.446x"
+    },
+    "drop.lora_params_total": {
+      "value": 13049856,
+      "definition": "sum of all LoRA tensor sizes in the JAX checkpoint, all of which the upstream converter discards",
+      "normalization": "count",
+      "source_file": [
+        "server_out/adapter_drop_dynamic.json"
+      ],
+      "generating_script": [
+        "examples/e7/s1_adapter_drop_dynamic.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": "14 tensors, 7 sites"
+    },
+    "drop.lora_params_visible_as_missing_keys": {
+      "value": 2949120,
+      "definition": "the subset that appears as missing keys, and only when the loading model is configured to expect the adapter",
+      "normalization": "count",
+      "source_file": [
+        "server_out/adapter_drop_dynamic.json"
+      ],
+      "generating_script": [
+        "examples/e7/s1_adapter_drop_dynamic.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": "22.6% of the total"
+    },
+    "drop.missing_keys_runtime_config": {
+      "value": 36,
+      "definition": "len(load_state_dict(strict=False).missing_keys) against the runtime arm's key set",
+      "normalization": "count",
+      "source_file": [
+        "server_out/adapter_drop_dynamic.json"
+      ],
+      "generating_script": [
+        "examples/e7/s1_adapter_drop_dynamic.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "drop.missing_keys_default_config": {
+      "value": 1,
+      "definition": "same call on PI0Pytorch(cfg.model) with the config's own defaults",
+      "normalization": "count",
+      "source_file": [
+        "server_out/adapter_drop_dynamic.json"
+      ],
+      "generating_script": [
+        "examples/e7/s1_adapter_drop_dynamic.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": "the one missing key is a tied embedding, not LoRA"
+    },
+    "drop.gate.worst": {
+      "value": 1.0,
+      "definition": "max over 18 layers; exactly 1.0 by definition since the merged delta is zero",
+      "normalization": "operator-adapter",
+      "source_file": [
+        "server_out/adapter_drop_dynamic.json"
+      ],
+      "generating_script": [
+        "examples/e7/s1_adapter_drop_dynamic.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "drop.gate.gate_multiple": {
+      "value": 99999.99999999999,
+      "definition": "worst / 1e-5",
+      "normalization": "operator-adapter",
+      "source_file": [
+        "server_out/adapter_drop_dynamic.json"
+      ],
+      "generating_script": [
+        "examples/e7/s1_adapter_drop_dynamic.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "drop.output_relative_min": {
+      "value": 0.04800047503027357,
+      "definition": "same, minimum over 18 layers",
+      "normalization": "operator-output",
+      "source_file": [
+        "server_out/adapter_drop_dynamic.json"
+      ],
+      "generating_script": [
+        "examples/e7/s1_adapter_drop_dynamic.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "drop.output_relative_max": {
+      "value": 0.10871252696506267,
+      "definition": "same, maximum over 18 layers",
+      "normalization": "operator-output",
+      "source_file": [
+        "server_out/adapter_drop_dynamic.json"
+      ],
+      "generating_script": [
+        "examples/e7/s1_adapter_drop_dynamic.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "drop.output_relative_median": {
+      "value": 0.06519350026392662,
+      "definition": "||merged(x) - runtime(x)||_F / ||base(x) + adapter(x)||_F, median over 18 layers",
+      "normalization": "operator-output",
+      "source_file": [
+        "server_out/adapter_drop_dynamic.json"
+      ],
+      "generating_script": [
+        "examples/e7/s1_adapter_drop_dynamic.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": "min 0.04800, max 0.10871; replaces the earlier estimate 0.0666"
+    },
+    "s4.gate_A_caught": {
+      "value": 5,
+      "definition": "defects aborted by the IMLE-VLA gate, of 9 injected",
+      "normalization": "count",
+      "source_file": [
+        "server_out/gate_comparison.json"
+      ],
+      "generating_script": [
+        "examples/e7/s4_gate_comparison.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": "missed ['6_orphan_layer9_only', '7_mlp_gating_scaled', '7b_mlp_gating_scaled_alpha32', '8_mlp_linear_dropped']"
+    },
+    "s4.gate_B_caught": {
+      "value": 8,
+      "definition": "defects aborted by our gate, of 9 injected",
+      "normalization": "count",
+      "source_file": [
+        "server_out/gate_comparison.json"
+      ],
+      "generating_script": [
+        "examples/e7/s4_gate_comparison.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": "the one miss is a vacuous injection: alpha == rank makes alpha/rank == 1"
+    },
+    "s4.0_correct.A_multiple": {
+      "value": 3.1249041937820583e-10,
+      "definition": "gate A worst / 1e-5",
+      "normalization": "operator-output",
+      "source_file": [
+        "server_out/gate_comparison.json"
+      ],
+      "generating_script": [
+        "examples/e7/s4_gate_comparison.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "s4.0_correct.B_multiple": {
+      "value": 2.108610137264021e-08,
+      "definition": "gate B worst / 1e-5",
+      "normalization": "operator-adapter",
+      "source_file": [
+        "server_out/gate_comparison.json"
+      ],
+      "generating_script": [
+        "examples/e7/s4_gate_comparison.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "s4.1_adapter_dropped.A_multiple": {
+      "value": 8417.646580338855,
+      "definition": "gate A worst / 1e-5",
+      "normalization": "operator-output",
+      "source_file": [
+        "server_out/gate_comparison.json"
+      ],
+      "generating_script": [
+        "examples/e7/s4_gate_comparison.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "s4.1_adapter_dropped.B_multiple": {
+      "value": 99999.99999999999,
+      "definition": "gate B worst / 1e-5",
+      "normalization": "operator-adapter",
+      "source_file": [
+        "server_out/gate_comparison.json"
+      ],
+      "generating_script": [
+        "examples/e7/s4_gate_comparison.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "s4.2_orphan_per_head.A_multiple": {
+      "value": 7157.125117694621,
+      "definition": "gate A worst / 1e-5",
+      "normalization": "operator-output",
+      "source_file": [
+        "server_out/gate_comparison.json"
+      ],
+      "generating_script": [
+        "examples/e7/s4_gate_comparison.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "s4.2_orphan_per_head.B_multiple": {
+      "value": 91726.42835361375,
+      "definition": "gate B worst / 1e-5",
+      "normalization": "operator-adapter",
+      "source_file": [
+        "server_out/gate_comparison.json"
+      ],
+      "generating_script": [
+        "examples/e7/s4_gate_comparison.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "s4.3_rslora_scaling.A_multiple": {
+      "value": 25252.939741016544,
+      "definition": "gate A worst / 1e-5",
+      "normalization": "operator-output",
+      "source_file": [
+        "server_out/gate_comparison.json"
+      ],
+      "generating_script": [
+        "examples/e7/s4_gate_comparison.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "s4.3_rslora_scaling.B_multiple": {
+      "value": 300000.00000000023,
+      "definition": "gate B worst / 1e-5",
+      "normalization": "operator-adapter",
+      "source_file": [
+        "server_out/gate_comparison.json"
+      ],
+      "generating_script": [
+        "examples/e7/s4_gate_comparison.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "s4.4_merge_step_bf16.A_multiple": {
+      "value": 324.6721050865103,
+      "definition": "gate A worst / 1e-5",
+      "normalization": "operator-output",
+      "source_file": [
+        "server_out/gate_comparison.json"
+      ],
+      "generating_script": [
+        "examples/e7/s4_gate_comparison.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "s4.4_merge_step_bf16.B_multiple": {
+      "value": 6848.33784942483,
+      "definition": "gate B worst / 1e-5",
+      "normalization": "operator-adapter",
+      "source_file": [
+        "server_out/gate_comparison.json"
+      ],
+      "generating_script": [
+        "examples/e7/s4_gate_comparison.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "s4.5_head_permuted.A_multiple": {
+      "value": 12671.318445565537,
+      "definition": "gate A worst / 1e-5",
+      "normalization": "operator-output",
+      "source_file": [
+        "server_out/gate_comparison.json"
+      ],
+      "generating_script": [
+        "examples/e7/s4_gate_comparison.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "s4.5_head_permuted.B_multiple": {
+      "value": 183429.33749617948,
+      "definition": "gate B worst / 1e-5",
+      "normalization": "operator-adapter",
+      "source_file": [
+        "server_out/gate_comparison.json"
+      ],
+      "generating_script": [
+        "examples/e7/s4_gate_comparison.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "s4.6_orphan_layer9_only.A_multiple": {
+      "value": 3.1249041937820583e-10,
+      "definition": "gate A worst / 1e-5",
+      "normalization": "operator-output",
+      "source_file": [
+        "server_out/gate_comparison.json"
+      ],
+      "generating_script": [
+        "examples/e7/s4_gate_comparison.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "s4.6_orphan_layer9_only.B_multiple": {
+      "value": 91660.027517726,
+      "definition": "gate B worst / 1e-5",
+      "normalization": "operator-adapter",
+      "source_file": [
+        "server_out/gate_comparison.json"
+      ],
+      "generating_script": [
+        "examples/e7/s4_gate_comparison.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "s4.7_mlp_gating_scaled.A_multiple": {
+      "value": 3.1249041937820583e-10,
+      "definition": "gate A worst / 1e-5",
+      "normalization": "operator-output",
+      "source_file": [
+        "server_out/gate_comparison.json"
+      ],
+      "generating_script": [
+        "examples/e7/s4_gate_comparison.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "s4.7_mlp_gating_scaled.B_multiple": {
+      "value": 2.108610137264021e-08,
+      "definition": "gate B worst / 1e-5",
+      "normalization": "operator-adapter",
+      "source_file": [
+        "server_out/gate_comparison.json"
+      ],
+      "generating_script": [
+        "examples/e7/s4_gate_comparison.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "s4.7b_mlp_gating_scaled_alpha32.A_multiple": {
+      "value": 3.1249041937820583e-10,
+      "definition": "gate A worst / 1e-5",
+      "normalization": "operator-output",
+      "source_file": [
+        "server_out/gate_comparison.json"
+      ],
+      "generating_script": [
+        "examples/e7/s4_gate_comparison.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "s4.7b_mlp_gating_scaled_alpha32.B_multiple": {
+      "value": 100000.00000000001,
+      "definition": "gate B worst / 1e-5",
+      "normalization": "operator-adapter",
+      "source_file": [
+        "server_out/gate_comparison.json"
+      ],
+      "generating_script": [
+        "examples/e7/s4_gate_comparison.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "s4.8_mlp_linear_dropped.A_multiple": {
+      "value": 3.1249041937820583e-10,
+      "definition": "gate A worst / 1e-5",
+      "normalization": "operator-output",
+      "source_file": [
+        "server_out/gate_comparison.json"
+      ],
+      "generating_script": [
+        "examples/e7/s4_gate_comparison.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "s4.8_mlp_linear_dropped.B_multiple": {
+      "value": 99999.99999999999,
+      "definition": "gate B worst / 1e-5",
+      "normalization": "operator-adapter",
+      "source_file": [
+        "server_out/gate_comparison.json"
+      ],
+      "generating_script": [
+        "examples/e7/s4_gate_comparison.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "exact.n8.p": {
+      "value": 0.12499222404771379,
+      "definition": "preserved = <ord,der>/<der,der>, median",
+      "normalization": "weight",
+      "source_file": [
+        "e7_theorem1_exact.json"
+      ],
+      "generating_script": [
+        "n/a"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": "N=8  (pi0.5 action expert, 18 layers); 1/N = 0.12500"
+    },
+    "exact.n8.kappa": {
+      "value": 0.05617068520802979,
+      "definition": "kappa = sum_n ||b[n]||^2_{G[n]} / <der,der>, median",
+      "normalization": "weight",
+      "source_file": [
+        "e7_theorem1_exact.json"
+      ],
+      "generating_script": [
+        "n/a"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "exact.n8.coherence": {
+      "value": 2.2278015823243607,
+      "definition": "||S||^2_Gbar / sum_n ||b[n]||^2_Gbar; 1 means orthogonal slices",
+      "normalization": "weight",
+      "source_file": [
+        "e7_theorem1_exact.json"
+      ],
+      "generating_script": [
+        "n/a"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "exact.n8.identity_gap": {
+      "value": 4.440892098500626e-16,
+      "definition": "max |rel_measured - sqrt(kappa - 2p + 1)| over every operator",
+      "normalization": "weight",
+      "source_file": [
+        "e7_theorem1_exact.json"
+      ],
+      "generating_script": [
+        "n/a"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": "the identity is exact; this is machine epsilon"
+    },
+    "exact.n8.p_correction_max": {
+      "value": 0.006826201657377935,
+      "definition": "max |sum_n tr(b[n]^T E[n] S) / tr(S^T Gbar S)|, the only term that can move p off 1/|O|",
+      "normalization": "weight",
+      "source_file": [
+        "e7_theorem1_exact.json"
+      ],
+      "generating_script": [
+        "n/a"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "exact.n4.p": {
+      "value": 0.2500650009884887,
+      "definition": "preserved = <ord,der>/<der,der>, median",
+      "normalization": "weight",
+      "source_file": [
+        "e7_theorem1_exact.json"
+      ],
+      "generating_script": [
+        "n/a"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": "N=4  (first 4 heads); 1/N = 0.25000"
+    },
+    "exact.n4.kappa": {
+      "value": 0.16357606857102097,
+      "definition": "kappa = sum_n ||b[n]||^2_{G[n]} / <der,der>, median",
+      "normalization": "weight",
+      "source_file": [
+        "e7_theorem1_exact.json"
+      ],
+      "generating_script": [
+        "n/a"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "exact.n4.coherence": {
+      "value": 1.5263270891497807,
+      "definition": "||S||^2_Gbar / sum_n ||b[n]||^2_Gbar; 1 means orthogonal slices",
+      "normalization": "weight",
+      "source_file": [
+        "e7_theorem1_exact.json"
+      ],
+      "generating_script": [
+        "n/a"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "exact.n4.identity_gap": {
+      "value": 5.551115123125783e-16,
+      "definition": "max |rel_measured - sqrt(kappa - 2p + 1)| over every operator",
+      "normalization": "weight",
+      "source_file": [
+        "e7_theorem1_exact.json"
+      ],
+      "generating_script": [
+        "n/a"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": "the identity is exact; this is machine epsilon"
+    },
+    "exact.n4.p_correction_max": {
+      "value": 0.00554068284651217,
+      "definition": "max |sum_n tr(b[n]^T E[n] S) / tr(S^T Gbar S)|, the only term that can move p off 1/|O|",
+      "normalization": "weight",
+      "source_file": [
+        "e7_theorem1_exact.json"
+      ],
+      "generating_script": [
+        "n/a"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "exact.n2.p": {
+      "value": 0.4998586572318226,
+      "definition": "preserved = <ord,der>/<der,der>, median",
+      "normalization": "weight",
+      "source_file": [
+        "e7_theorem1_exact.json"
+      ],
+      "generating_script": [
+        "n/a"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": "N=2  (first 2 heads); 1/N = 0.50000"
+    },
+    "exact.n2.kappa": {
+      "value": 0.42333523605709267,
+      "definition": "kappa = sum_n ||b[n]||^2_{G[n]} / <der,der>, median",
+      "normalization": "weight",
+      "source_file": [
+        "e7_theorem1_exact.json"
+      ],
+      "generating_script": [
+        "n/a"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "exact.n2.coherence": {
+      "value": 1.1817547551996714,
+      "definition": "||S||^2_Gbar / sum_n ||b[n]||^2_Gbar; 1 means orthogonal slices",
+      "normalization": "weight",
+      "source_file": [
+        "e7_theorem1_exact.json"
+      ],
+      "generating_script": [
+        "n/a"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "exact.n2.identity_gap": {
+      "value": 6.661338147750939e-16,
+      "definition": "max |rel_measured - sqrt(kappa - 2p + 1)| over every operator",
+      "normalization": "weight",
+      "source_file": [
+        "e7_theorem1_exact.json"
+      ],
+      "generating_script": [
+        "n/a"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": "the identity is exact; this is machine epsilon"
+    },
+    "exact.n2.p_correction_max": {
+      "value": 0.00414462605305712,
+      "definition": "max |sum_n tr(b[n]^T E[n] S) / tr(S^T Gbar S)|, the only term that can move p off 1/|O|",
+      "normalization": "weight",
+      "source_file": [
+        "e7_theorem1_exact.json"
+      ],
+      "generating_script": [
+        "n/a"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "exact.n16.p": {
+      "value": 0.062495236465193026,
+      "definition": "preserved = <ord,der>/<der,der>, median",
+      "normalization": "weight",
+      "source_file": [
+        "e7_theorem1_exact.json"
+      ],
+      "generating_script": [
+        "n/a"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": "N=16 (SigLIP, 5 blocks); 1/N = 0.06250"
+    },
+    "exact.n16.kappa": {
+      "value": 0.004576538602319664,
+      "definition": "kappa = sum_n ||b[n]||^2_{G[n]} / <der,der>, median",
+      "normalization": "weight",
+      "source_file": [
+        "e7_theorem1_exact.json"
+      ],
+      "generating_script": [
+        "n/a"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "exact.n16.coherence": {
+      "value": 13.651453336780026,
+      "definition": "||S||^2_Gbar / sum_n ||b[n]||^2_Gbar; 1 means orthogonal slices",
+      "normalization": "weight",
+      "source_file": [
+        "e7_theorem1_exact.json"
+      ],
+      "generating_script": [
+        "n/a"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "exact.n16.identity_gap": {
+      "value": 2.220446049250313e-16,
+      "definition": "max |rel_measured - sqrt(kappa - 2p + 1)| over every operator",
+      "normalization": "weight",
+      "source_file": [
+        "e7_theorem1_exact.json"
+      ],
+      "generating_script": [
+        "n/a"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": "the identity is exact; this is machine epsilon"
+    },
+    "exact.n16.p_correction_max": {
+      "value": 0.001620716586077606,
+      "definition": "max |sum_n tr(b[n]^T E[n] S) / tr(S^T Gbar S)|, the only term that can move p off 1/|O|",
+      "normalization": "weight",
+      "source_file": [
+        "e7_theorem1_exact.json"
+      ],
+      "generating_script": [
+        "n/a"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "structure.norm.diagonal_over_correct": {
+      "value": 0.23699791884520516,
+      "definition": "||dW_ord|| / ||dW_der||, the part of the correct increment the defective fold keeps; equals sqrt(kappa) of Theorem 1(d')",
+      "normalization": "weight",
+      "source_file": [
+        "e7_structure_norm_rank.json"
+      ],
+      "generating_script": [
+        "examples/e7/structure_norm_rank.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": "median over the 18 expert layers. bf16 checkpoint values promoted to float64. Same scalar as theorem1.exact.O8.kappa, square-rooted."
+    },
+    "structure.norm.cross_over_correct": {
+      "value": 0.8977694349909143,
+      "definition": "||dW_der - dW_ord|| / ||dW_der||, the part it discards; equals the relative error",
+      "normalization": "weight",
+      "source_file": [
+        "e7_structure_norm_rank.json"
+      ],
+      "generating_script": [
+        "examples/e7/structure_norm_rank.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": "median over the 18 expert layers. bf16 checkpoint values promoted to float64. Same scalar as theorem1.exact.O8.rel_measured."
+    },
+    "structure.rank.participation_ratio.correct": {
+      "value": 6.359141893898613,
+      "definition": "participation ratio exp(-sum p log p) of the squared singular values of the increment flattened to (N*H, D); correct fold",
+      "normalization": "weight",
+      "source_file": [
+        "e7_structure_norm_rank.json"
+      ],
+      "generating_script": [
+        "examples/e7/structure_norm_rank.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": "median over the 18 expert layers. bf16 checkpoint values promoted to float64. The manuscript's \"effective rank\" is participation_ratio; the other definitions give different numbers for the same tensors."
+    },
+    "structure.rank.participation_ratio.defective": {
+      "value": 77.88238568629635,
+      "definition": "participation ratio exp(-sum p log p) of the squared singular values of the increment flattened to (N*H, D); defective fold",
+      "normalization": "weight",
+      "source_file": [
+        "e7_structure_norm_rank.json"
+      ],
+      "generating_script": [
+        "examples/e7/structure_norm_rank.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": "median over the 18 expert layers. bf16 checkpoint values promoted to float64. The manuscript's \"effective rank\" is participation_ratio; the other definitions give different numbers for the same tensors."
+    },
+    "structure.rank.stable_rank.correct": {
+      "value": 1.850885078572405,
+      "definition": "stable rank ||.||_F^2 / ||.||_2^2 of the same matrix; correct fold",
+      "normalization": "weight",
+      "source_file": [
+        "e7_structure_norm_rank.json"
+      ],
+      "generating_script": [
+        "examples/e7/structure_norm_rank.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": "median over the 18 expert layers. bf16 checkpoint values promoted to float64. The manuscript's \"effective rank\" is participation_ratio; the other definitions give different numbers for the same tensors."
+    },
+    "structure.rank.stable_rank.defective": {
+      "value": 6.837684877447208,
+      "definition": "stable rank ||.||_F^2 / ||.||_2^2 of the same matrix; defective fold",
+      "normalization": "weight",
+      "source_file": [
+        "e7_structure_norm_rank.json"
+      ],
+      "generating_script": [
+        "examples/e7/structure_norm_rank.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": "median over the 18 expert layers. bf16 checkpoint values promoted to float64. The manuscript's \"effective rank\" is participation_ratio; the other definitions give different numbers for the same tensors."
+    },
+    "structure.rank.numerical_rank.correct": {
+      "value": 16.0,
+      "definition": "numerical rank, singular values above 1e-10 * s_max; correct fold",
+      "normalization": "weight",
+      "source_file": [
+        "e7_structure_norm_rank.json"
+      ],
+      "generating_script": [
+        "examples/e7/structure_norm_rank.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": "median over the 18 expert layers. bf16 checkpoint values promoted to float64. The manuscript's \"effective rank\" is participation_ratio; the other definitions give different numbers for the same tensors."
+    },
+    "structure.rank.numerical_rank.defective": {
+      "value": 128.0,
+      "definition": "numerical rank, singular values above 1e-10 * s_max; defective fold",
+      "normalization": "weight",
+      "source_file": [
+        "e7_structure_norm_rank.json"
+      ],
+      "generating_script": [
+        "examples/e7/structure_norm_rank.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": "median over the 18 expert layers. bf16 checkpoint values promoted to float64. The manuscript's \"effective rank\" is participation_ratio; the other definitions give different numbers for the same tensors."
+    },
+    "rbar.family_median": {
+      "value": 0.15632511459477724,
+      "definition": "median rbar over every LoRA checkpoint on disk; rbar is the mean pairwise correlation of B's orphan slices in the Gbar inner product",
+      "normalization": "weight",
+      "source_file": [
+        "e7_rbar_distribution.json"
+      ],
+      "generating_script": [
+        "n/a"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": "n = 21 checkpoints, two embodiments"
+    },
+    "gate.by_embodiment.xarm6.median": {
+      "value": 0.9030617494372214,
+      "definition": "operator-level adapter-relative error of the ordinary fold, median over that embodiment's checkpoints; probe RandomState(0), B=T=2",
+      "normalization": "operator-adapter",
+      "source_file": [
+        "e7_rbar_distribution.json"
+      ],
+      "generating_script": [
+        "n/a"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": "n = 10 checkpoints"
+    },
+    "gate.by_embodiment.xarm6.worst": {
+      "value": 0.908766748776394,
+      "definition": "same, maximum",
+      "normalization": "operator-adapter",
+      "source_file": [
+        "e7_rbar_distribution.json"
+      ],
+      "generating_script": [
+        "n/a"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "gate.by_embodiment.xarm6.abort_count": {
+      "value": 10,
+      "definition": "checkpoints aborted of 10",
+      "normalization": "count",
+      "source_file": [
+        "e7_rbar_distribution.json"
+      ],
+      "generating_script": [
+        "n/a"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "rbar.xarm6.min": {
+      "value": 0.10194538772653332,
+      "definition": "rbar across checkpoints, min",
+      "normalization": "weight",
+      "source_file": [
+        "e7_rbar_distribution.json"
+      ],
+      "generating_script": [
+        "n/a"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": "n = 10"
+    },
+    "rbar.xarm6.median": {
+      "value": 0.12954926710544953,
+      "definition": "rbar across checkpoints, median",
+      "normalization": "weight",
+      "source_file": [
+        "e7_rbar_distribution.json"
+      ],
+      "generating_script": [
+        "n/a"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": "n = 10"
+    },
+    "rbar.xarm6.max": {
+      "value": 0.29749360163778193,
+      "definition": "rbar across checkpoints, max",
+      "normalization": "weight",
+      "source_file": [
+        "e7_rbar_distribution.json"
+      ],
+      "generating_script": [
+        "n/a"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": "n = 10"
+    },
+    "rbar.xarm6.sd": {
+      "value": 0.05398694091254249,
+      "definition": "rbar across checkpoints, sd",
+      "normalization": "weight",
+      "source_file": [
+        "e7_rbar_distribution.json"
+      ],
+      "generating_script": [
+        "n/a"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": "n = 10"
+    },
+    "gate.by_embodiment.dobot_e6.median": {
+      "value": 0.9043960841057153,
+      "definition": "operator-level adapter-relative error of the ordinary fold, median over that embodiment's checkpoints; probe RandomState(0), B=T=2",
+      "normalization": "operator-adapter",
+      "source_file": [
+        "e7_rbar_distribution.json"
+      ],
+      "generating_script": [
+        "n/a"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": "n = 11 checkpoints"
+    },
+    "gate.by_embodiment.dobot_e6.worst": {
+      "value": 0.9089400544592159,
+      "definition": "same, maximum",
+      "normalization": "operator-adapter",
+      "source_file": [
+        "e7_rbar_distribution.json"
+      ],
+      "generating_script": [
+        "n/a"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "gate.by_embodiment.dobot_e6.abort_count": {
+      "value": 11,
+      "definition": "checkpoints aborted of 11",
+      "normalization": "count",
+      "source_file": [
+        "e7_rbar_distribution.json"
+      ],
+      "generating_script": [
+        "n/a"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "rbar.dobot_e6.min": {
+      "value": 0.13724596538898798,
+      "definition": "rbar across checkpoints, min",
+      "normalization": "weight",
+      "source_file": [
+        "e7_rbar_distribution.json"
+      ],
+      "generating_script": [
+        "n/a"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": "n = 11"
+    },
+    "rbar.dobot_e6.median": {
+      "value": 0.17132216344310025,
+      "definition": "rbar across checkpoints, median",
+      "normalization": "weight",
+      "source_file": [
+        "e7_rbar_distribution.json"
+      ],
+      "generating_script": [
+        "n/a"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": "n = 11"
+    },
+    "rbar.dobot_e6.max": {
+      "value": 0.20289716064301083,
+      "definition": "rbar across checkpoints, max",
+      "normalization": "weight",
+      "source_file": [
+        "e7_rbar_distribution.json"
+      ],
+      "generating_script": [
+        "n/a"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": "n = 11"
+    },
+    "rbar.dobot_e6.sd": {
+      "value": 0.018266193047340628,
+      "definition": "rbar across checkpoints, sd",
+      "normalization": "weight",
+      "source_file": [
+        "e7_rbar_distribution.json"
+      ],
+      "generating_script": [
+        "n/a"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": "n = 11"
+    },
+    "rbar.O_independence.O4_median_pct": {
+      "value": 2.0757956341274317,
+      "definition": "median |rbar(|O|=4) - rbar(|O|=8)| / rbar(|O|=8), per cent",
+      "normalization": "weight",
+      "source_file": [
+        "e7_rbar_distribution.json"
+      ],
+      "generating_script": [
+        "n/a"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "rbar.O_independence.O4_max_pct": {
+      "value": 4.229818824602471,
+      "definition": "same, worst case",
+      "normalization": "weight",
+      "source_file": [
+        "e7_rbar_distribution.json"
+      ],
+      "generating_script": [
+        "n/a"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "rbar.predict.O2.own_median_pct": {
+      "value": 0.2015019725756845,
+      "definition": "median relative error of the one-scalar formula using each checkpoint's own rbar measured at |O| = 8",
+      "normalization": "weight",
+      "source_file": [
+        "e7_rbar_distribution.json"
+      ],
+      "generating_script": [
+        "n/a"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "rbar.predict.O2.family_median_pct": {
+      "value": 0.8691823147525025,
+      "definition": "same, using one family-level rbar for every checkpoint",
+      "normalization": "weight",
+      "source_file": [
+        "e7_rbar_distribution.json"
+      ],
+      "generating_script": [
+        "n/a"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "rbar.predict.O2.iid_median_pct": {
+      "value": 7.915788138610715,
+      "definition": "same, using the i.i.d. limit sqrt(1 - 1/|O|)",
+      "normalization": "weight",
+      "source_file": [
+        "e7_rbar_distribution.json"
+      ],
+      "generating_script": [
+        "n/a"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "rbar.predict.O4.own_median_pct": {
+      "value": 0.10478549056737031,
+      "definition": "median relative error of the one-scalar formula using each checkpoint's own rbar measured at |O| = 8",
+      "normalization": "weight",
+      "source_file": [
+        "e7_rbar_distribution.json"
+      ],
+      "generating_script": [
+        "n/a"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "rbar.predict.O4.family_median_pct": {
+      "value": 0.5802329430858644,
+      "definition": "same, using one family-level rbar for every checkpoint",
+      "normalization": "weight",
+      "source_file": [
+        "e7_rbar_distribution.json"
+      ],
+      "generating_script": [
+        "n/a"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "rbar.predict.O4.iid_median_pct": {
+      "value": 5.8925730074937395,
+      "definition": "same, using the i.i.d. limit sqrt(1 - 1/|O|)",
+      "normalization": "weight",
+      "source_file": [
+        "e7_rbar_distribution.json"
+      ],
+      "generating_script": [
+        "n/a"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "rbar.predict.O8.own_median_pct": {
+      "value": 0.01416435883525587,
+      "definition": "median relative error of the one-scalar formula using each checkpoint's own rbar measured at |O| = 8",
+      "normalization": "weight",
+      "source_file": [
+        "e7_rbar_distribution.json"
+      ],
+      "generating_script": [
+        "n/a"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "rbar.predict.O8.family_median_pct": {
+      "value": 0.22903194218341807,
+      "definition": "same, using one family-level rbar for every checkpoint",
+      "normalization": "weight",
+      "source_file": [
+        "e7_rbar_distribution.json"
+      ],
+      "generating_script": [
+        "n/a"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "rbar.predict.O8.iid_median_pct": {
+      "value": 3.9265452934990974,
+      "definition": "same, using the i.i.d. limit sqrt(1 - 1/|O|)",
+      "normalization": "weight",
+      "source_file": [
+        "e7_rbar_distribution.json"
+      ],
+      "generating_script": [
+        "n/a"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "rbar.siglip_n16": {
+      "value": 0.8434302224520017,
+      "definition": "rbar of the N=16 SigLIP adapter (our controlled experiment)",
+      "normalization": "weight",
+      "source_file": [
+        "e7_rbar_distribution.json"
+      ],
+      "generating_script": [
+        "n/a"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": "far higher than the robot checkpoints; that tower was adapted hard"
+    },
+    "policy.ordinary.k1.mean": {
+      "value": 0.4703772240543591,
+      "definition": "mean over the measured checkpoints of ||arm - runtime||_F / ||runtime||_F on the sampled (16,7) action chunk; 24 observations, pinned noise draws shared across arms",
+      "normalization": "policy",
+      "source_file": [
+        "flow_amp.json",
+        "flow_amp_e6.json",
+        "tier2_e6_v36_zscore.json",
+        "tier2_e6_v43_holdout.json",
+        "tier2_e7_grounded_v2.json"
+      ],
+      "generating_script": [
+        "examples/e7/measure_flow_amplification.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": "spans both embodiments (xArm6 and Dobot E6). The journal extension has Dobot in scope, so this is the value to quote; the caption says \"across both embodiments\" and does not state a checkpoint count -- see server_out/provenance_table3.md"
+    },
+    "policy.ordinary.k1.mean_xarm6": {
+      "value": 0.47579592911824886,
+      "definition": "same, restricted to the xArm6 checkpoints",
+      "normalization": "policy",
+      "source_file": [
+        "flow_amp.json",
+        "flow_amp_e6.json",
+        "tier2_e6_v36_zscore.json",
+        "tier2_e6_v43_holdout.json",
+        "tier2_e7_grounded_v2.json"
+      ],
+      "generating_script": [
+        "examples/e7/measure_flow_amplification.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "policy.ordinary.k2.mean": {
+      "value": 0.5049046590567894,
+      "definition": "mean over the measured checkpoints of ||arm - runtime||_F / ||runtime||_F on the sampled (16,7) action chunk; 24 observations, pinned noise draws shared across arms",
+      "normalization": "policy",
+      "source_file": [
+        "flow_amp.json",
+        "flow_amp_e6.json",
+        "tier2_e6_v36_zscore.json",
+        "tier2_e6_v43_holdout.json",
+        "tier2_e7_grounded_v2.json"
+      ],
+      "generating_script": [
+        "examples/e7/measure_flow_amplification.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": "spans both embodiments (xArm6 and Dobot E6). The journal extension has Dobot in scope, so this is the value to quote; the caption says \"across both embodiments\" and does not state a checkpoint count -- see server_out/provenance_table3.md"
+    },
+    "policy.ordinary.k2.mean_xarm6": {
+      "value": 0.4837576062036545,
+      "definition": "same, restricted to the xArm6 checkpoints",
+      "normalization": "policy",
+      "source_file": [
+        "flow_amp.json",
+        "flow_amp_e6.json",
+        "tier2_e6_v36_zscore.json",
+        "tier2_e6_v43_holdout.json",
+        "tier2_e7_grounded_v2.json"
+      ],
+      "generating_script": [
+        "examples/e7/measure_flow_amplification.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "policy.ordinary.k5.mean": {
+      "value": 0.6023019501209612,
+      "definition": "mean over the measured checkpoints of ||arm - runtime||_F / ||runtime||_F on the sampled (16,7) action chunk; 24 observations, pinned noise draws shared across arms",
+      "normalization": "policy",
+      "source_file": [
+        "flow_amp.json",
+        "flow_amp_e6.json",
+        "tier2_e6_v36_zscore.json",
+        "tier2_e6_v43_holdout.json",
+        "tier2_e7_grounded_v2.json"
+      ],
+      "generating_script": [
+        "examples/e7/measure_flow_amplification.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": "spans both embodiments (xArm6 and Dobot E6). The journal extension has Dobot in scope, so this is the value to quote; the caption says \"across both embodiments\" and does not state a checkpoint count -- see server_out/provenance_table3.md"
+    },
+    "policy.ordinary.k5.mean_xarm6": {
+      "value": 0.5861945181735579,
+      "definition": "same, restricted to the xArm6 checkpoints",
+      "normalization": "policy",
+      "source_file": [
+        "flow_amp.json",
+        "flow_amp_e6.json",
+        "tier2_e6_v36_zscore.json",
+        "tier2_e6_v43_holdout.json",
+        "tier2_e7_grounded_v2.json"
+      ],
+      "generating_script": [
+        "examples/e7/measure_flow_amplification.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "policy.ordinary.k10.mean": {
+      "value": 0.635354996230171,
+      "definition": "mean over the measured checkpoints of ||arm - runtime||_F / ||runtime||_F on the sampled (16,7) action chunk; 24 observations, pinned noise draws shared across arms",
+      "normalization": "policy",
+      "source_file": [
+        "flow_amp.json",
+        "flow_amp_e6.json",
+        "tier2_e6_v36_zscore.json",
+        "tier2_e6_v43_holdout.json",
+        "tier2_e7_grounded_v2.json"
+      ],
+      "generating_script": [
+        "examples/e7/measure_flow_amplification.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": "spans both embodiments (xArm6 and Dobot E6). The journal extension has Dobot in scope, so this is the value to quote; the caption says \"across both embodiments\" and does not state a checkpoint count -- see server_out/provenance_table3.md"
+    },
+    "policy.ordinary.k10.mean_xarm6": {
+      "value": 0.6246581766795216,
+      "definition": "same, restricted to the xArm6 checkpoints",
+      "normalization": "policy",
+      "source_file": [
+        "flow_amp.json",
+        "flow_amp_e6.json",
+        "tier2_e6_v36_zscore.json",
+        "tier2_e6_v43_holdout.json",
+        "tier2_e7_grounded_v2.json"
+      ],
+      "generating_script": [
+        "examples/e7/measure_flow_amplification.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "policy.derived.k1.mean": {
+      "value": 0.006631003242646723,
+      "definition": "mean over the measured checkpoints of ||arm - runtime||_F / ||runtime||_F on the sampled (16,7) action chunk; 24 observations, pinned noise draws shared across arms",
+      "normalization": "policy",
+      "source_file": [
+        "flow_amp.json",
+        "flow_amp_e6.json",
+        "tier2_e6_v36_zscore.json",
+        "tier2_e6_v43_holdout.json",
+        "tier2_e7_grounded_v2.json"
+      ],
+      "generating_script": [
+        "examples/e7/measure_flow_amplification.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": "spans both embodiments (xArm6 and Dobot E6). The journal extension has Dobot in scope, so this is the value to quote; the caption says \"across both embodiments\" and does not state a checkpoint count -- see server_out/provenance_table3.md"
+    },
+    "policy.derived.k1.mean_xarm6": {
+      "value": 0.00688405714583008,
+      "definition": "same, restricted to the xArm6 checkpoints",
+      "normalization": "policy",
+      "source_file": [
+        "flow_amp.json",
+        "flow_amp_e6.json",
+        "tier2_e6_v36_zscore.json",
+        "tier2_e6_v43_holdout.json",
+        "tier2_e7_grounded_v2.json"
+      ],
+      "generating_script": [
+        "examples/e7/measure_flow_amplification.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "policy.derived.k2.mean": {
+      "value": 0.004489253557317524,
+      "definition": "mean over the measured checkpoints of ||arm - runtime||_F / ||runtime||_F on the sampled (16,7) action chunk; 24 observations, pinned noise draws shared across arms",
+      "normalization": "policy",
+      "source_file": [
+        "flow_amp.json",
+        "flow_amp_e6.json",
+        "tier2_e6_v36_zscore.json",
+        "tier2_e6_v43_holdout.json",
+        "tier2_e7_grounded_v2.json"
+      ],
+      "generating_script": [
+        "examples/e7/measure_flow_amplification.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": "spans both embodiments (xArm6 and Dobot E6). The journal extension has Dobot in scope, so this is the value to quote; the caption says \"across both embodiments\" and does not state a checkpoint count -- see server_out/provenance_table3.md"
+    },
+    "policy.derived.k2.mean_xarm6": {
+      "value": 0.004607282295407487,
+      "definition": "same, restricted to the xArm6 checkpoints",
+      "normalization": "policy",
+      "source_file": [
+        "flow_amp.json",
+        "flow_amp_e6.json",
+        "tier2_e6_v36_zscore.json",
+        "tier2_e6_v43_holdout.json",
+        "tier2_e7_grounded_v2.json"
+      ],
+      "generating_script": [
+        "examples/e7/measure_flow_amplification.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "policy.derived.k5.mean": {
+      "value": 0.003345848384906528,
+      "definition": "mean over the measured checkpoints of ||arm - runtime||_F / ||runtime||_F on the sampled (16,7) action chunk; 24 observations, pinned noise draws shared across arms",
+      "normalization": "policy",
+      "source_file": [
+        "flow_amp.json",
+        "flow_amp_e6.json",
+        "tier2_e6_v36_zscore.json",
+        "tier2_e6_v43_holdout.json",
+        "tier2_e7_grounded_v2.json"
+      ],
+      "generating_script": [
+        "examples/e7/measure_flow_amplification.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": "spans both embodiments (xArm6 and Dobot E6). The journal extension has Dobot in scope, so this is the value to quote; the caption says \"across both embodiments\" and does not state a checkpoint count -- see server_out/provenance_table3.md"
+    },
+    "policy.derived.k5.mean_xarm6": {
+      "value": 0.002775083850725792,
+      "definition": "same, restricted to the xArm6 checkpoints",
+      "normalization": "policy",
+      "source_file": [
+        "flow_amp.json",
+        "flow_amp_e6.json",
+        "tier2_e6_v36_zscore.json",
+        "tier2_e6_v43_holdout.json",
+        "tier2_e7_grounded_v2.json"
+      ],
+      "generating_script": [
+        "examples/e7/measure_flow_amplification.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "policy.derived.k10.mean": {
+      "value": 0.0033522893409813764,
+      "definition": "mean over the measured checkpoints of ||arm - runtime||_F / ||runtime||_F on the sampled (16,7) action chunk; 24 observations, pinned noise draws shared across arms",
+      "normalization": "policy",
+      "source_file": [
+        "flow_amp.json",
+        "flow_amp_e6.json",
+        "tier2_e6_v36_zscore.json",
+        "tier2_e6_v43_holdout.json",
+        "tier2_e7_grounded_v2.json"
+      ],
+      "generating_script": [
+        "examples/e7/measure_flow_amplification.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": "spans both embodiments (xArm6 and Dobot E6). The journal extension has Dobot in scope, so this is the value to quote; the caption says \"across both embodiments\" and does not state a checkpoint count -- see server_out/provenance_table3.md"
+    },
+    "policy.derived.k10.mean_xarm6": {
+      "value": 0.0023006297260246287,
+      "definition": "same, restricted to the xArm6 checkpoints",
+      "normalization": "policy",
+      "source_file": [
+        "flow_amp.json",
+        "flow_amp_e6.json",
+        "tier2_e6_v36_zscore.json",
+        "tier2_e6_v43_holdout.json",
+        "tier2_e7_grounded_v2.json"
+      ],
+      "generating_script": [
+        "examples/e7/measure_flow_amplification.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "policy.conference_tableIII.k1": {
+      "value": 0.4767208063974628,
+      "definition": "the value printed in the conference Table III",
+      "normalization": "policy",
+      "source_file": [
+        "flow_amp.json"
+      ],
+      "generating_script": [
+        "examples/e7/measure_flow_amplification.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "mislabelled",
+      "notes": "Table III calls it an average over checkpoints; it is one checkpoint. The journal extension replaces it with policy.ordinary.k1.mean; the published conference version is not revised."
+    },
+    "policy.conference_tableIII.k10": {
+      "value": 0.6305418168945034,
+      "definition": "the value printed in the conference Table III",
+      "normalization": "policy",
+      "source_file": [
+        "flow_amp.json"
+      ],
+      "generating_script": [
+        "examples/e7/measure_flow_amplification.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "mislabelled",
+      "notes": ""
+    },
+    "policy.ordinary.k1.rel": {
+      "value": 0.4764998199643732,
+      "definition": "relative error of the sampled action chunk against the runtime-adapter policy, 1-step flow integration, ordinary arm",
+      "normalization": "policy",
+      "source_file": [
+        "server_out/flow_amp_with_dropped.json"
+      ],
+      "generating_script": [
+        "examples/e7/measure_flow_amplification.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": "S1(d). E7 grounded v1, same protocol and inputs across arms."
+    },
+    "policy.ordinary.k1.cos": {
+      "value": 0.885041543266192,
+      "definition": "cosine similarity of the same chunks, 1-step, ordinary arm",
+      "normalization": "policy",
+      "source_file": [
+        "server_out/flow_amp_with_dropped.json"
+      ],
+      "generating_script": [
+        "examples/e7/measure_flow_amplification.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": "S1(d)."
+    },
+    "policy.ordinary.k2.rel": {
+      "value": 0.4694749622225653,
+      "definition": "relative error of the sampled action chunk against the runtime-adapter policy, 2-step flow integration, ordinary arm",
+      "normalization": "policy",
+      "source_file": [
+        "server_out/flow_amp_with_dropped.json"
+      ],
+      "generating_script": [
+        "examples/e7/measure_flow_amplification.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": "S1(d). E7 grounded v1, same protocol and inputs across arms."
+    },
+    "policy.ordinary.k2.cos": {
+      "value": 0.8892265381043601,
+      "definition": "cosine similarity of the same chunks, 2-step, ordinary arm",
+      "normalization": "policy",
+      "source_file": [
+        "server_out/flow_amp_with_dropped.json"
+      ],
+      "generating_script": [
+        "examples/e7/measure_flow_amplification.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": "S1(d)."
+    },
+    "policy.ordinary.k5.rel": {
+      "value": 0.5890358473125199,
+      "definition": "relative error of the sampled action chunk against the runtime-adapter policy, 5-step flow integration, ordinary arm",
+      "normalization": "policy",
+      "source_file": [
+        "server_out/flow_amp_with_dropped.json"
+      ],
+      "generating_script": [
+        "examples/e7/measure_flow_amplification.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": "S1(d). E7 grounded v1, same protocol and inputs across arms."
+    },
+    "policy.ordinary.k5.cos": {
+      "value": 0.832009667677886,
+      "definition": "cosine similarity of the same chunks, 5-step, ordinary arm",
+      "normalization": "policy",
+      "source_file": [
+        "server_out/flow_amp_with_dropped.json"
+      ],
+      "generating_script": [
+        "examples/e7/measure_flow_amplification.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": "S1(d)."
+    },
+    "policy.ordinary.k10.rel": {
+      "value": 0.6305427941973879,
+      "definition": "relative error of the sampled action chunk against the runtime-adapter policy, 10-step flow integration, ordinary arm",
+      "normalization": "policy",
+      "source_file": [
+        "server_out/flow_amp_with_dropped.json"
+      ],
+      "generating_script": [
+        "examples/e7/measure_flow_amplification.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": "S1(d). E7 grounded v1, same protocol and inputs across arms."
+    },
+    "policy.ordinary.k10.cos": {
+      "value": 0.8151306724877919,
+      "definition": "cosine similarity of the same chunks, 10-step, ordinary arm",
+      "normalization": "policy",
+      "source_file": [
+        "server_out/flow_amp_with_dropped.json"
+      ],
+      "generating_script": [
+        "examples/e7/measure_flow_amplification.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": "S1(d)."
+    },
+    "policy.derived.k1.rel": {
+      "value": 0.006949725388397081,
+      "definition": "relative error of the sampled action chunk against the runtime-adapter policy, 1-step flow integration, derived arm",
+      "normalization": "policy",
+      "source_file": [
+        "server_out/flow_amp_with_dropped.json"
+      ],
+      "generating_script": [
+        "examples/e7/measure_flow_amplification.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": "S1(d). E7 grounded v1, same protocol and inputs across arms."
+    },
+    "policy.derived.k1.cos": {
+      "value": 0.9999758539657464,
+      "definition": "cosine similarity of the same chunks, 1-step, derived arm",
+      "normalization": "policy",
+      "source_file": [
+        "server_out/flow_amp_with_dropped.json"
+      ],
+      "generating_script": [
+        "examples/e7/measure_flow_amplification.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": "S1(d)."
+    },
+    "policy.derived.k2.rel": {
+      "value": 0.004624378245930982,
+      "definition": "relative error of the sampled action chunk against the runtime-adapter policy, 2-step flow integration, derived arm",
+      "normalization": "policy",
+      "source_file": [
+        "server_out/flow_amp_with_dropped.json"
+      ],
+      "generating_script": [
+        "examples/e7/measure_flow_amplification.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": "S1(d). E7 grounded v1, same protocol and inputs across arms."
+    },
+    "policy.derived.k2.cos": {
+      "value": 0.9999893164092417,
+      "definition": "cosine similarity of the same chunks, 2-step, derived arm",
+      "normalization": "policy",
+      "source_file": [
+        "server_out/flow_amp_with_dropped.json"
+      ],
+      "generating_script": [
+        "examples/e7/measure_flow_amplification.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": "S1(d)."
+    },
+    "policy.derived.k5.rel": {
+      "value": 0.0028126329112645424,
+      "definition": "relative error of the sampled action chunk against the runtime-adapter policy, 5-step flow integration, derived arm",
+      "normalization": "policy",
+      "source_file": [
+        "server_out/flow_amp_with_dropped.json"
+      ],
+      "generating_script": [
+        "examples/e7/measure_flow_amplification.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": "S1(d). E7 grounded v1, same protocol and inputs across arms."
+    },
+    "policy.derived.k5.cos": {
+      "value": 0.9999960525396755,
+      "definition": "cosine similarity of the same chunks, 5-step, derived arm",
+      "normalization": "policy",
+      "source_file": [
+        "server_out/flow_amp_with_dropped.json"
+      ],
+      "generating_script": [
+        "examples/e7/measure_flow_amplification.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": "S1(d)."
+    },
+    "policy.derived.k10.rel": {
+      "value": 0.0021415415613985733,
+      "definition": "relative error of the sampled action chunk against the runtime-adapter policy, 10-step flow integration, derived arm",
+      "normalization": "policy",
+      "source_file": [
+        "server_out/flow_amp_with_dropped.json"
+      ],
+      "generating_script": [
+        "examples/e7/measure_flow_amplification.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": "S1(d). E7 grounded v1, same protocol and inputs across arms."
+    },
+    "policy.derived.k10.cos": {
+      "value": 0.9999977169911404,
+      "definition": "cosine similarity of the same chunks, 10-step, derived arm",
+      "normalization": "policy",
+      "source_file": [
+        "server_out/flow_amp_with_dropped.json"
+      ],
+      "generating_script": [
+        "examples/e7/measure_flow_amplification.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": "S1(d)."
+    },
+    "policy.dropped.k1.rel": {
+      "value": 1.1934939285222457,
+      "definition": "relative error of the sampled action chunk against the runtime-adapter policy, 1-step flow integration, dropped arm",
+      "normalization": "policy",
+      "source_file": [
+        "server_out/flow_amp_with_dropped.json"
+      ],
+      "generating_script": [
+        "examples/e7/measure_flow_amplification.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": "S1(d). E7 grounded v1, same protocol and inputs across arms."
+    },
+    "policy.dropped.k1.cos": {
+      "value": 0.2670612576432649,
+      "definition": "cosine similarity of the same chunks, 1-step, dropped arm",
+      "normalization": "policy",
+      "source_file": [
+        "server_out/flow_amp_with_dropped.json"
+      ],
+      "generating_script": [
+        "examples/e7/measure_flow_amplification.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": "S1(d)."
+    },
+    "policy.dropped.k2.rel": {
+      "value": 1.157792746927231,
+      "definition": "relative error of the sampled action chunk against the runtime-adapter policy, 2-step flow integration, dropped arm",
+      "normalization": "policy",
+      "source_file": [
+        "server_out/flow_amp_with_dropped.json"
+      ],
+      "generating_script": [
+        "examples/e7/measure_flow_amplification.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": "S1(d). E7 grounded v1, same protocol and inputs across arms."
+    },
+    "policy.dropped.k2.cos": {
+      "value": 0.259313282873507,
+      "definition": "cosine similarity of the same chunks, 2-step, dropped arm",
+      "normalization": "policy",
+      "source_file": [
+        "server_out/flow_amp_with_dropped.json"
+      ],
+      "generating_script": [
+        "examples/e7/measure_flow_amplification.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": "S1(d)."
+    },
+    "policy.dropped.k5.rel": {
+      "value": 1.190775318019644,
+      "definition": "relative error of the sampled action chunk against the runtime-adapter policy, 5-step flow integration, dropped arm",
+      "normalization": "policy",
+      "source_file": [
+        "server_out/flow_amp_with_dropped.json"
+      ],
+      "generating_script": [
+        "examples/e7/measure_flow_amplification.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": "S1(d). E7 grounded v1, same protocol and inputs across arms."
+    },
+    "policy.dropped.k5.cos": {
+      "value": 0.2657241955446249,
+      "definition": "cosine similarity of the same chunks, 5-step, dropped arm",
+      "normalization": "policy",
+      "source_file": [
+        "server_out/flow_amp_with_dropped.json"
+      ],
+      "generating_script": [
+        "examples/e7/measure_flow_amplification.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": "S1(d)."
+    },
+    "policy.dropped.k10.rel": {
+      "value": 1.2181203797975069,
+      "definition": "relative error of the sampled action chunk against the runtime-adapter policy, 10-step flow integration, dropped arm",
+      "normalization": "policy",
+      "source_file": [
+        "server_out/flow_amp_with_dropped.json"
+      ],
+      "generating_script": [
+        "examples/e7/measure_flow_amplification.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": "S1(d). E7 grounded v1, same protocol and inputs across arms."
+    },
+    "policy.dropped.k10.cos": {
+      "value": 0.2731195980655316,
+      "definition": "cosine similarity of the same chunks, 10-step, dropped arm",
+      "normalization": "policy",
+      "source_file": [
+        "server_out/flow_amp_with_dropped.json"
+      ],
+      "generating_script": [
+        "examples/e7/measure_flow_amplification.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": "S1(d)."
+    },
+    "policy.dropped_arm.amplification_1_to_10": {
+      "value": 1.0206339141630598,
+      "definition": "rel(k=10) / rel(k=1) for the adapter-dropped arm: does the error grow with the flow integration horizon",
+      "normalization": "policy",
+      "source_file": [
+        "server_out/flow_amp_with_dropped.json"
+      ],
+      "generating_script": [
+        "examples/e7/measure_flow_amplification.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": "S1(d). Compare policy.ordinary.amplification_1_to_10: the dropped arm saturates while the orphan-fold arm amplifies."
+    },
+    "policy.ordinary.amplification_1_to_10": {
+      "value": 1.3232802359600726,
+      "definition": "rel(k=10) / rel(k=1) for the orphan-fold arm",
+      "normalization": "policy",
+      "source_file": [
+        "server_out/flow_amp_with_dropped.json"
+      ],
+      "generating_script": [
+        "examples/e7/measure_flow_amplification.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": "S1(d)."
+    },
+    "policy.per_checkpoint": {
+      "value": {
+        "E7 grounded_v1": {
+          "robot": "xArm6",
+          "file": "flow_amp.json",
+          "rows": {
+            "ordinary.k1": 0.4767208063974628,
+            "ordinary.k2": 0.469637205293062,
+            "ordinary.k5": 0.5890633032540878,
+            "ordinary.k10": 0.6305418168945034,
+            "derived.k1": 0.006919554392794784,
+            "derived.k2": 0.004576058028781266,
+            "derived.k5": 0.002798190314175346,
+            "derived.k10": 0.002078153902900926
+          }
+        },
+        "E7 grounded_v2": {
+          "robot": "xArm6",
+          "file": "tier2_e7_grounded_v2.json",
+          "rows": {
+            "ordinary.k1": 0.47487105183903494,
+            "ordinary.k2": 0.497878007114247,
+            "ordinary.k5": 0.5833257330930279,
+            "ordinary.k10": 0.6187745364645398,
+            "derived.k1": 0.006848559898865374,
+            "derived.k2": 0.00463850656203371,
+            "derived.k5": 0.0027519773872762385,
+            "derived.k10": 0.0025231055491483313
+          }
+        },
+        "E6 v23": {
+          "robot": "Dobot E6",
+          "file": "flow_amp_e6.json",
+          "rows": {
+            "ordinary.k1": 0.4737483131193814,
+            "ordinary.k2": 0.5525128244425619,
+            "ordinary.k5": 0.6686314904551479,
+            "ordinary.k10": 0.7063665148866264,
+            "derived.k1": 0.007995115069062099,
+            "derived.k2": 0.005305080956265076,
+            "derived.k5": 0.0034857122961175213,
+            "derived.k10": 0.003106232692154724
+          }
+        },
+        "E6 v43": {
+          "robot": "Dobot E6",
+          "file": "tier2_e6_v43_holdout.json",
+          "rows": {
+            "ordinary.k1": 0.4646539017243391,
+            "ordinary.k2": 0.5008287335245459,
+            "ordinary.k5": 0.5898607716243759,
+            "ordinary.k10": 0.6140548710275228,
+            "derived.k1": 0.007613881135795296,
+            "derived.k2": 0.004993466826880576,
+            "derived.k5": 0.005008633673742978,
+            "derived.k10": 0.004163570195657141
+          }
+        },
+        "E6 v36": {
+          "robot": "Dobot E6",
+          "file": "tier2_e6_v36_zscore.json",
+          "rows": {
+            "ordinary.k1": 0.4618920471915771,
+            "ordinary.k2": 0.50366652490953,
+            "ordinary.k5": 0.5806284521781666,
+            "ordinary.k10": 0.6070372418776622,
+            "derived.k1": 0.00377790571671606,
+            "derived.k2": 0.002933155412626996,
+            "derived.k5": 0.002684728253220557,
+            "derived.k10": 0.004890384365045757
+          }
+        }
+      },
+      "definition": "the raw per-checkpoint table these means come from",
+      "normalization": "policy",
+      "source_file": [
+        "flow_amp.json",
+        "flow_amp_e6.json",
+        "tier2_e6_v36_zscore.json",
+        "tier2_e6_v43_holdout.json",
+        "tier2_e7_grounded_v2.json"
+      ],
+      "generating_script": [
+        "examples/e7/measure_flow_amplification.py"
+      ],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "confirmed",
+      "notes": ""
+    },
+    "jetson.latency": {
+      "value": null,
+      "definition": "end-to-end inference latency on the Jetson",
+      "normalization": "none",
+      "source_file": [],
+      "generating_script": [],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "pending",
+      "notes": "to be filled from the Jetson side; never mixed with [R] numbers"
+    },
+    "physical.grasp_distance_mm": {
+      "value": null,
+      "definition": "grasp-point distance in mm between arms",
+      "normalization": "none",
+      "source_file": [],
+      "generating_script": [],
+      "generated_at": "2026-11-09T14:58:24+09:00",
+      "status": "out_of_scope",
+      "notes": "NOT a fourth normalisation level. The grasp point is computed downstream of the conversion, so a defective conversion already corrupts it -- the number would measure the defect's consequence, not an independent level. The three levels (weight / operator-adapter / policy) are each measured on both embodiments, which is what the ladder needs."
+    }
+  }
+}
