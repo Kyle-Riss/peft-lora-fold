@@ -25,7 +25,7 @@ o = _model.Observation.from_dict(inputs)
 
 with torch.no_grad():
     images, img_masks, lang_tokens, lang_masks, state = m._preprocess_observation(o, train=False)  # noqa: SLF001
-    print(f"\n  _preprocess_observation 출력")
+    print("\n  _preprocess_observation 출력")
     print(f"    images       {type(images).__name__} len={len(images)} "
           f"각 {tuple(images[0].shape)} {images[0].dtype}")
     print(f"    img_masks    {type(img_masks).__name__} len={len(img_masks)} 각 {tuple(img_masks[0].shape)}")
@@ -34,7 +34,7 @@ with torch.no_grad():
     print(f"    state        {tuple(state.shape)} {state.dtype}")
 
     pkv, ppm = m._encode_prefix(images, img_masks, lang_tokens, lang_masks)   # noqa: SLF001
-    print(f"\n  _encode_prefix 출력")
+    print("\n  _encode_prefix 출력")
     print(f"    past_key_values  {type(pkv).__name__}")
     try:
         L = len(pkv); print(f"      층 {L}")

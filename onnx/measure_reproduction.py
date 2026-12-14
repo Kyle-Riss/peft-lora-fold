@@ -19,7 +19,6 @@
 import gc
 import io
 import json
-import pathlib
 import sys
 
 import numpy as np

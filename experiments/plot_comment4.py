@@ -10,13 +10,11 @@ other two figures; this one answers the comment and stops.
 from _paths import ARCHIVE, LEDGER, OPENPI, SUPP, WORK  # noqa: E402,F401
 
 import json
-import math
-from pathlib import Path
 
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
-from matplotlib.patches import FancyArrowPatch, FancyBboxPatch, Rectangle
+from matplotlib.patches import FancyArrowPatch, FancyBboxPatch
 
 OUT_DIR = WORK
 DATA = OUT_DIR / "xarm6_gate_sensitivity.json"

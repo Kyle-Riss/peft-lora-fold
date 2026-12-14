@@ -7,9 +7,8 @@ into Z; and the label set of the derived dW is exactly rhs.
 """
 import re, sys
 sys.path.insert(0, "convert")
-import openpi.models.lora as lora
 import lora_axes
-from convert_jax_to_pytorch_lora_merged import ADAPTER_EQNS, _letters_only
+from convert_jax_to_pytorch_lora_merged import _letters_only
 
 from lora_fold_topology_test import FAMILY
 

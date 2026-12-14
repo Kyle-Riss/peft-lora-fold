@@ -14,7 +14,6 @@ PDF next to it. Labels are English: this is a paper figure.
 from _paths import ARCHIVE, LEDGER, OPENPI, SUPP, WORK  # noqa: E402,F401
 
 import json
-from pathlib import Path
 
 import matplotlib
 matplotlib.use("Agg")

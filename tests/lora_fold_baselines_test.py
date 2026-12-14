@@ -30,7 +30,6 @@ sys.path.insert(0, "convert")
 from convert_jax_to_pytorch_lora_merged import _letters_only, assert_merge_parity, fold_delta
 from lora_fold_topology_test import FAMILY
 
-import openpi.models.lora as lora
 import lora_axes
 
 # openpi's own six, by the note the family carries. #960 has a rule for these and only

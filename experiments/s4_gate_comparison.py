@@ -27,7 +27,6 @@ from __future__ import annotations
 from _paths import ARCHIVE, LEDGER, OPENPI, SUPP, WORK  # noqa: E402,F401
 
 import json
-from pathlib import Path
 
 import numpy as np
 

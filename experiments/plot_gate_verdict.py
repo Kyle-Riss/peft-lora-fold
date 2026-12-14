@@ -17,7 +17,6 @@ Reads `xarm6_gate_sensitivity.json`.
 from _paths import ARCHIVE, LEDGER, OPENPI, SUPP, WORK  # noqa: E402,F401
 
 import json
-from pathlib import Path
 
 import matplotlib
 matplotlib.use("Agg")

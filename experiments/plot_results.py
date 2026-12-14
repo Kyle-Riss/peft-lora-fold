@@ -19,7 +19,6 @@ gap. Here "worst" always means the maximum over all 18 layers.
 from _paths import ARCHIVE, LEDGER, OPENPI, SUPP, WORK  # noqa: E402,F401
 
 import json
-from pathlib import Path
 
 import matplotlib
 matplotlib.use("Agg")

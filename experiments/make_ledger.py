@@ -24,7 +24,6 @@ from _paths import ARCHIVE, LEDGER, OPENPI, SUPP, WORK  # noqa: E402,F401
 import datetime
 import json
 import subprocess
-from pathlib import Path
 
 import numpy as np
 

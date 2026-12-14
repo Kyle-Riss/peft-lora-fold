@@ -71,7 +71,7 @@ def main():
     print("verdict")
     print("-------")
     n = 8
-    print(f"  N = 8 (pi0.5 action expert)")
+    print("  N = 8 (pi0.5 action expert)")
     print(f"    1 - 1/N          = {1 - 1/n:.4f}   <- the SQUARED relative error, and 1 - preserved")
     print(f"    sqrt(1 - 1/N)    = {np.sqrt(1 - 1/n):.4f}   <- the relative error itself")
     print()

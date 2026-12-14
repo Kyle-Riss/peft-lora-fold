@@ -268,7 +268,7 @@ def main():
                    "iid_median": float(np.median(iid))}
         print(f"  {N:>4}{np.median(own):>13.2f}%{np.median(famE):>16.2f}%{np.median(iid):>12.2f}%")
     print(f"  (family rbar = median over all {allv.size} checkpoints = {fam:.5f})")
-    print(f"  worst-case family error: " +
+    print("  worst-case family error: " +
           ", ".join(f"|O|={N} {comp[N]['family_max']:.2f}%" for N in (2, 4, 8)))
 
     OUT.write_text(json.dumps({"family_rbar": fam, "summary": summary,

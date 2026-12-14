@@ -112,7 +112,6 @@ def key_diff() -> dict:
 def load_state_dict_report() -> dict:
     """The authoritative strict=False report, from the model the deployment instantiates."""
     import safetensors.torch
-    import torch
 
     import openpi.models_pytorch.pi0_pytorch as pi0_pytorch
     import openpi.training.config as _config

@@ -19,7 +19,6 @@ import numpy as np
 
 sys.path.insert(0, "convert")
 from convert_jax_to_pytorch_lora_merged import fold_delta, _letters_only
-import openpi.models.lora as lora
 import lora_axes
 
 # eqn, weight labels, LoRA axes, what the orphan set should come out as
