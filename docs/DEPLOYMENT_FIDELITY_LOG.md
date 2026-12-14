@@ -379,7 +379,7 @@ BTNH,NHD->BTD    N 이 out 에 없음   →  수축   →  합산해야 함
 ```
 경계 ① · [R] RTX A5000 · 24 관측(8 에피소드 × 3 지점) × 5 고정 noise × 4 step수 × 3 팔
 = 1,440 추론 · seed 20260816 · 기준 = runtime 팔 · commit 3896746
-examples/e7/measure_flow_amplification.py  →  $PLF_WORK/flow_amp.json
+experiments/measure_flow_amplification.py  →  $PLF_WORK/flow_amp.json
 ```
 
 runtime 팔 대비 상대오차(관측별 rel의 p05…p95 동반):
@@ -447,7 +447,7 @@ ordinary  1→10  ×1.49 (단조 증가)     derived  1→10  ×0.39 (단조 수
 **E6가 10-step에서 더 크게 갈라졌고(0.7064 vs 0.6305) 한 번의 수정이 둘 다 닫았다.**
 ⇒ 3카메라 스테이지 특유의 문제가 아니라 **변환 결함**임을 배제 논증으로 세운다.
 
-대조군을 만드는 방법 자체가 산출물이다 — `examples/e7/build_control_arm.py`는 체크포인트와
+대조군을 만드는 방법 자체가 산출물이다 — `experiments/build_control_arm.py`는 체크포인트와
 정상 번들에서 결함 팔을 **재구성**한다(정상 번들을 패치하지 않는다. 패치하면 반올림이 두 번
 걸려 잔차가 fold가 아니라 스크립트의 성질이 된다). 이것이 변환기 플래그가 아닌 별도
 스크립트인 이유는, 결함 번들을 요청받을 수 있는 프로덕션 경로는 플래그 하나 차이로 그것을
@@ -858,7 +858,7 @@ repositories.** 확인한 것은 전부 openpi vendoring이며 독립 구현이 
 - **말하지 않는다**: 결함이 널리 퍼져 있다는 것. 조사한 공개 구현 중 fold를 실제로 시도한
   것이 openpi뿐이다 — **모수가 1이고 실패가 1이다.** 이걸 "희귀하다"로 읽으면 안 된다.
 
-재현: `uv run python examples/lora_fold_external_test.py`
+재현: `uv run python tests/lora_fold_external_test.py`
 
 ## 4.9 번들 재분류 — `_fixed`는 세 번째 fold가 아니었다 `[R]`
 
@@ -1103,7 +1103,7 @@ A−B  rel 1.415      A−C  rel 1.415      B−C  rel 1.415        각 std 0.02
 도달성은 모듈 트리를 읽어서 알 수 없다 — `lm_head`를 죽게 만드는 것은 파라미터가 어디
 매달렸는지가 아니라 **호출자가 어느 forward를 부르는지**이기 때문이다.
 
-`examples/e7/audit_reachable.py`. 세 번들 모두 동일:
+`experiments/audit_reachable.py`. 세 번들 모두 동일:
 
 ```
 modules    847 entered / 859 present
@@ -1709,11 +1709,11 @@ d24fb4a   Correct the reason the rope alias is moved
 ```
 docs/LORA_FOLD_PROPOSITION.md          Proposition 1, 증명, Corollary, Table 1
 docs/XARM6_DEPLOYMENT_FIDELITY_LOG.md     이 문서 (§D1 related work 포함)
-examples/lora_fold_property_test.py    2,160 configurations
-examples/lora_fold_topology_test.py    15 topologies / 2,700 cases (FAMILY 원본)
-examples/lora_fold_proposition_test.py 증명–코드 일치 (FAMILY import)
-examples/lora_fold_baselines_test.py   Table 1
-examples/lora_fold_external_test.py     외부 3개 프로젝트 6 lowering (§4.8)
+tests/lora_fold_property_test.py    2,160 configurations
+tests/lora_fold_topology_test.py    15 topologies / 2,700 cases (FAMILY 원본)
+tests/lora_fold_proposition_test.py 증명–코드 일치 (FAMILY import)
+tests/lora_fold_baselines_test.py   Table 1
+tests/lora_fold_external_test.py     외부 3개 프로젝트 6 lowering (§4.8)
 ```
 
 ## 번들
@@ -2212,7 +2212,7 @@ TRT 는 젯슨에서만. §13.4 의 장비 분리 규칙상 셋째가 기본값�
 주고, 그게 없으면 1e-06 이 작은지 큰지 말할 수 없다. 재현도 측정에 팔로 넣었다.
 
 ⚠️ **E6 도 눈금을 세울 수 있다 — 내가 "없다" 고 적었던 것은 틀렸다.**
-`examples/e7/build_control_arm.py` 가 그 용도로 이미 있고, docstring 의 예시가 바로 E6 다.
+`experiments/build_control_arm.py` 가 그 용도로 이미 있고, docstring 의 예시가 바로 E6 다.
 변환기에 플래그를 넣지 않은 것은 의도였다 — *"깨진 번들을 요청할 수 있는 생산 경로는
 깨진 번들을 출하하기 한 플래그 전이다."* 그래서 **별도 스크립트로** 체크포인트에서
 다시 계산한다(보정 번들을 패치하면 두 번 반올림돼 잔차가 fold 가 아니라 스크립트의
@@ -2432,7 +2432,7 @@ onnx/
 
 "E7 에서 본 것이 E6 에서도 유효한가" 의 **첫 번째 답**이고, 출력 수준보다 먼저 들어왔다.
 
-E6 에는 출하된 결함 번들이 없으므로 `examples/e7/build_control_arm.py` 로
+E6 에는 출하된 결함 번들이 없으므로 `experiments/build_control_arm.py` 로
 **체크포인트에서 다시 계산**해 만들었다(보정 번들을 패치하면 두 번 반올림돼 잔차가 fold 가
 아니라 스크립트의 성질이 된다). 2026-10-03 15:01, `pi05_e6_v23_dsi/e6_dsi_v1/19999`
 → `19999_pytorch_ordinary`, 18개 `o_proj` 텐서 재작성.

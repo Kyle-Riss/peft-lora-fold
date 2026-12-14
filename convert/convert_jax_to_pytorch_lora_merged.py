@@ -807,7 +807,9 @@ def convert_pi0_checkpoint_with_lora_merge(
         # Derived from the variant above, spelled out so a reader does not have to know
         # that "_lora" in the name is what distinguishes the two adaptation strategies.
         "expert_adaptation": "lora" if "lora" in model_config.action_expert_variant else "full",
-        "image_keys": list(model_config.image_keys),
+        # Training repositories that predate per-config camera slots (layer-selective-peft-vla)
+        # have no `image_keys` field; their models use openpi's default slots.
+        "image_keys": list(getattr(model_config, "image_keys", openpi.models.model.IMAGE_KEYS)),
         "vision_lora_rank": model_config.vision_lora_rank,
         "vision_lora_alpha": model_config.vision_lora_alpha,
         "vision_lora_layer_range": list(model_config.vision_lora_layer_range)

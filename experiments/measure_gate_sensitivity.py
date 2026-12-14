@@ -432,7 +432,7 @@ def main() -> None:
     print(f"    → 최소값조차 tol=1e-5 의 {tail['min']/1e-5:.2g}배\n")
 
     gate = run_real_gate(layers, depth)
-    print("§C  실제 게이트 호출 (examples/convert_jax_to_pytorch_lora_merged.assert_merge_parity)")
+    print("§C  실제 게이트 호출 (convert/convert_jax_to_pytorch_lora_merged.assert_merge_parity)")
     for rule in ("derived", "ordinary"):
         g = gate[rule]
         verdict = "🔴 CONVERSION ABORTED" if g["blocked"] else "✅ 통과"

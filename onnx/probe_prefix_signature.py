@@ -1,5 +1,5 @@
 """엔진 A(_encode_prefix)의 실제 텐서 시그니처를 찍는다. export 래퍼를 짜려면 이게 먼저다."""
-import dataclasses, pathlib, numpy as np, torch
+import dataclasses, os, pathlib, numpy as np, torch
 import openpi.training.config as _config
 import openpi.policies.policy_config as _policy_config
 import openpi.models.model as _model

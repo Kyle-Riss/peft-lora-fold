@@ -46,9 +46,11 @@ def sha256_tree(paths):
 
 # 엔진을 재현하는 데 필요한 경로. 이 중 하나라도 HEAD 와 다르면 git_commit 은 거짓이 된다.
 # ⚠️ 새 모듈이 export 경로에 들어오면 여기에 추가할 것. 빠뜨리면 조용히 통과한다.
-EXPORT_PATHS = (
+EXPORT_PATHS = (                       # in this repository
     "onnx/",
     "convert/convert_jax_to_pytorch_lora_merged.py",
+)
+OPENPI_EXPORT_PATHS = (                # in the training repository
     "src/openpi/models/",
     "src/openpi/models_pytorch/",
     "src/openpi/policies/",
@@ -56,22 +58,33 @@ EXPORT_PATHS = (
     "src/openpi/transforms.py",
 )
 
-REPO = pathlib.Path(__file__).resolve().parents[3]
+# The export runs code from two repositories, so both states are recorded:
+#   this repository (onnx/, convert/) and the training repository whose src/ provides
+#   openpi -- found from the openpi actually imported, not from a path someone typed.
+REPO = pathlib.Path(__file__).resolve().parents[1]
 
 
-def _git(*args):
-    return subprocess.run(["git", "-C", str(REPO), *args],
-                          capture_output=True, text=True, check=True).stdout
-
-
-def git_commit():
+def _openpi_repo():
     try:
-        return _git("rev-parse", "--short", "HEAD").strip()
+        import openpi
+        return pathlib.Path(openpi.__file__).resolve().parents[2]
     except Exception:
         return None
 
 
-def git_state(allow_dirty=False):
+def _git(*args, repo=REPO):
+    return subprocess.run(["git", "-C", str(repo), *args],
+                          capture_output=True, text=True, check=True).stdout
+
+
+def git_commit(repo=REPO):
+    try:
+        return _git("rev-parse", "--short", "HEAD", repo=repo).strip()
+    except Exception:
+        return None
+
+
+def git_state(allow_dirty=False, repo=REPO, export_paths=EXPORT_PATHS):
     """HEAD 와 작업트리의 관계를 기록한다 — **export 경로가 더러우면 거부한다.**
 
     v51 엔진의 1차 manifest 는 `git_commit: 39447c1` 을 적었는데 그 커밋에는 하네스도
@@ -81,18 +94,18 @@ def git_state(allow_dirty=False):
     docs 나 분석 스크립트가 더러운 것은 엔진과 무관하므로 세어서 적기만 한다.
     """
     try:
-        rows = [ln for ln in _git("status", "--porcelain").splitlines() if ln.strip()]
+        rows = [ln for ln in _git("status", "--porcelain", repo=repo).splitlines() if ln.strip()]
     except Exception:
         return {"git_state": "확인 못 함 — git 이 없거나 저장소가 아니다"}
 
     # 추적 중인데 HEAD 와 다른 것만 본다. 미추적(??)은 import 되지 않으므로 제외.
     tracked = [ln[3:].strip() for ln in rows if not ln.startswith("??")]
-    hot = sorted(p for p in tracked if any(p.startswith(x) for x in EXPORT_PATHS))
+    hot = sorted(p for p in tracked if any(p.startswith(x) for x in export_paths))
     cold = len(tracked) - len(hot)
 
     if hot and not allow_dirty:
         raise SystemExit(
-            "🔴 export 경로가 HEAD 와 다르다 — 스탬프를 거부한다.\n"
+            f"🔴 export 경로가 HEAD 와 다르다 ({repo}) — 스탬프를 거부한다.\n"
             + "".join(f"     {p}\n" for p in hot)
             + "   이 상태로 찍으면 manifest 의 git_commit 으로는 엔진을 재현할 수 없다.\n"
             "   커밋하고 다시 export 하거나, 재현을 포기하는 뜻으로 --allow-dirty 를 붙여라."
@@ -105,6 +118,9 @@ def git_state(allow_dirty=False):
 
 def main(arm_name, allow_dirty=False):
     state = git_state(allow_dirty)          # 해시를 재기 전에 거부한다 — 13 GB 를 헛돌리지 않게
+    op_repo = _openpi_repo()
+    op_state = (git_state(allow_dirty, repo=op_repo, export_paths=OPENPI_EXPORT_PATHS)
+                if op_repo else {"git_state": "openpi 를 import 하지 못했다"})
     arm = _arms.get(arm_name)
     d = arm.onnx_dir
     if not d.is_dir():
@@ -126,6 +142,9 @@ def main(arm_name, allow_dirty=False):
         "stamped_utc": datetime.datetime.now(datetime.UTC).isoformat(timespec="seconds"),
         "git_commit": git_commit(),
         **{k: v for k, v in state.items() if v is not None},
+        "openpi_repo": op_repo.name if op_repo else None,
+        "openpi_git_commit": git_commit(op_repo) if op_repo else None,
+        **{f"openpi_{k}": v for k, v in op_state.items() if v is not None},
         "graphs": {p.name: {"sha256": sha256_file(p).hexdigest(), "bytes": p.stat().st_size}
                    for p in graphs},
         "external_data": {

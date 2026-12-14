@@ -1,5 +1,5 @@
 """derived arm 이 실제로 어떤 dtype 으로 도는지. onnx_fp32 를 놓기 전에 알아야 한다."""
-import dataclasses, pathlib, collections, torch, json
+import dataclasses, os, pathlib, collections, torch, json
 import openpi.training.config as _config, openpi.policies.policy_config as _policy_config
 cfg = _config.get_config("pi05_xarm6_grounded_lora")
 cfg = dataclasses.replace(cfg, model=dataclasses.replace(

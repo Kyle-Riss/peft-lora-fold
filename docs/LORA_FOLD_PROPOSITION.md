@@ -160,11 +160,11 @@ ordinary fold for them, from the same expression.
 The proposition says the derivation is correct. It does not say the implementation
 performs it, so the two are checked separately.
 
-`examples/lora_fold_property_test.py` — openpi's own six adapter equations over ranks
+`tests/lora_fold_property_test.py` — openpi's own six adapter equations over ranks
 1–32, 1–8 heads, three dimension sets, four scalings including `α ≠ r`, and both storage
 dtypes: 2160 configurations, worst relative error 5.8e-07.
 
-`examples/lora_fold_topology_test.py` — fifteen equation topologies spanning four orphan
+`tests/lora_fold_topology_test.py` — fifteen equation topologies spanning four orphan
 sets. Six are openpi's own adapters; the other nine do not occur in it:
 
 | `O` | equations | cases | worst rel |
@@ -181,7 +181,7 @@ every topology and not only on the one it was read off. This is evidence for the
 criterion's usefulness, not a theorem that `O ≠ ∅` always breaks the ordinary rule —
 particular `A`, `B` can coincide by accident.
 
-`examples/lora_fold_proposition_test.py` checks the text of this document against the
+`tests/lora_fold_proposition_test.py` checks the text of this document against the
 code on the same fifteen topologies — it imports the list rather than restating it, so
 the two cannot report different coverage. No claim violated.
 
@@ -195,7 +195,7 @@ E7 checkpoint comes out at 0.91.
 ## What the alternatives do
 
 That the corrected fold beats the defective one is a statement about two bundles, and
-invites the reply that a one-line manual rule would have done as well. `examples/
+invites the reply that a one-line manual rule would have done as well. `tests/
 lora_fold_baselines_test.py` runs the rules someone would actually reach for over the
 same fifteen operators.
 

@@ -6,7 +6,7 @@ separated from rank, both storage dtypes, many seeds -- and require the derived 
 reproduce the runtime adapter every time. A rule that only works where it was found
 will show up here.
 """
-import itertools, sys
+import itertools, sys, zlib
 import numpy as np
 sys.path.insert(0, "convert")
 from convert_jax_to_pytorch_lora_merged import _letters_only, fold_delta
@@ -41,7 +41,9 @@ for (name, (eqn, wshape)), rank, nh, (d, h), alpha, dt in itertools.product(
     ax = lora.LoRAConfig(rank=rank).axes
     sa = list(W); sa[ax[1]] = rank
     sb = list(W); sb[ax[0]] = rank
-    seed = (hash((name, rank, nh, d, h, alpha, dt.__name__)) & 0xFFFF)
+    # zlib.crc32, not hash(): str hashing is salted per process (PYTHONHASHSEED), so
+    # hash() gave every run different draws and a different worst-case error.
+    seed = zlib.crc32(repr((name, rank, nh, d, h, alpha, dt.__name__)).encode()) & 0xFFFF
     rng = np.random.RandomState(seed)
     A = rng.standard_normal(sa).astype(dt).astype(np.float32)
     B = rng.standard_normal(sb).astype(dt).astype(np.float32)

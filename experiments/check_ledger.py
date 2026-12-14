@@ -33,6 +33,12 @@ import sys
 from pathlib import Path
 
 ROOT = WORK
+
+
+def _resolve(rel: str) -> Path:
+    """A path as given (absolute, or relative to the current directory), else under $PLF_WORK."""
+    p = Path(rel)
+    return p if p.is_absolute() or p.exists() else ROOT / rel
 DEFAULT_DOCS = ["TEST_RECORD_20261109.md", "SURVEY_LOWERINGS_20261109.md",
                 "THEOREM1_GENERALIZATION.md", "paper_new_sections.md",
                 "server_out/adapter_drop_dynamic.md", "server_out/gate_comparison.md",
@@ -86,8 +92,9 @@ def strict(docs, entries):
     """Verify only numbers the document tags with [[ledger:<id>]]. No guessing."""
     bad, ok, missing = [], 0, []
     for rel in docs:
-        p = Path(rel) if Path(rel).is_absolute() else ROOT / rel
+        p = _resolve(rel)
         if not p.exists():
+            missing.append((rel, 0, "-", f"document not found (looked in . and {ROOT})"))
             continue
         for ln, line in enumerate(p.read_text(errors="replace").splitlines(), 1):
             for m in ANN.finditer(line):
@@ -144,7 +151,7 @@ def main(argv):
     stale, flagged, unknown = [], [], []
     hit_ids: set[str] = set()
     for rel in docs:
-        p = Path(rel) if Path(rel).is_absolute() else ROOT / rel
+        p = _resolve(rel)
         if not p.exists():
             print(f"  !! missing document: {p}")
             continue

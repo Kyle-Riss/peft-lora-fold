@@ -47,13 +47,18 @@ Vision-tower LoRA stays as a runtime branch (the PyTorch model has slots for it)
 | `experiments/supplementary/` | Standalone fold checker and the survey of other projects' LoRA lowerings |
 | `docs/LORA_FOLD_PROPOSITION.md` | The orphan-axis condition and the derived fold, stated and proved |
 | `bundle/export_bundle.py` | Deployment bundle (`model.safetensors`, `config.json`, `norm_stats.json`, `manifest.json`) with the prompt contract checked against the dataset |
-| `onnx/` | ONNX / TensorRT export of the prefix and denoise engines, with equivalence gates |
+| `onnx/` | ONNX export of the prefix and denoise engines, with equivalence gates and an engine manifest; see [`onnx/README.md`](onnx/README.md) |
 | `docs/DEPLOYMENT_FIDELITY_LOG.md` | Record of the deployment defects these checks were added for |
 
 ## Install
 
 The converter imports openpi's model and config code, so it runs inside the environment of the
-training repository that produced the checkpoint:
+training repository that produced the checkpoint. Two training repositories are involved:
+
+| Training repository | Provides | Needed for |
+|---|---|---|
+| [`layer-selective-peft-vla`](https://github.com/Kyle-Riss/layer-selective-peft-vla) (public) | stock openpi plus the Dobot E6 configs | `tests/`, the converter on E6 checkpoints, `experiments/supplementary/` |
+| `semantic-label-grounding-vla` (the xArm6 study) | the xArm6 configs (`pi05_xarm6_grounded_lora`, `pi05_e6_v23_dsi`, `pi05_e6_v51_dsi_valcurve`), `attn_vec_lora_runtime`, `policy_config.build_transform_lists`, `PI0Pytorch._encode_prefix` | `onnx/`, `bundle/`, and the `experiments/` scripts that load an xArm6 config or a runtime-adapter bundle |
 
 ```bash
 git clone https://github.com/Kyle-Riss/layer-selective-peft-vla.git
@@ -72,10 +77,12 @@ bundle loads against stock attention.
 ## Use
 
 ```bash
-# Dobot Magician E6 (JKSCI paper; config pi05_magician_e6_lspeft, formerly pi05_e6_v23_lora)
+# Dobot Magician E6 (JKSCI paper; config pi05_magician_e6_lspeft, formerly pi05_e6_v23_lora).
+# --no-contract: these checkpoints predate the camera_role tensor that the xArm6 deployment
+# contract requires; without it the converter refuses and says so.
 uv run ../peft-lora-fold/convert/convert_jax_to_pytorch_lora_merged.py \
     --checkpoint-dir checkpoints/pi05_magician_e6_lspeft/<exp>/19999 \
-    --config-name pi05_magician_e6_lspeft --output-path <out_dir>
+    --config-name pi05_magician_e6_lspeft --output-path <out_dir> --no-contract
 
 # Convert, then assemble and check a deployment bundle
 uv run ../peft-lora-fold/bundle/export_bundle.py \
@@ -110,15 +117,20 @@ export OPENPI_REPO=/path/to/training-repo PLF_WORK=/path/to/work
 python experiments/check_theorem1d.py                   # closed form, no data
 python experiments/supplementary/lora_fold_checker.py   # standalone, numpy only
 python experiments/make_tables.py                       # paper tables from the committed ledger
-python experiments/check_ledger.py --strict <document>  # numbers in a document vs the ledger
+python experiments/check_ledger.py --strict experiments/ledger/paper_tables_from_ledger.md
+                                                        # tagged numbers vs the ledger (123 verified)
 ```
 
 Most other scripts measure trained checkpoints, converted bundles or recorded activations,
 which are not distributed with this repository; they expect them under `$PLF_WORK` /
 `$PLF_ARCHIVE` and stop with a missing-file error otherwise. Several need a GPU.
 
-History is preserved from the training repository (`git log --follow` works per file).
-Commit messages written before the split refer to the xArm6 study as **E7**.
+The scripts were written in the training repository and moved here. Provenance recorded
+before the move still uses the old locations and names: `numbers_ledger.json` lists
+`examples/e7/<script>.py` (now `experiments/<script>.py`), its `repo_commit` and the
+`git_commit` in engine manifests are commits of the training repository, and **E7** is the
+xArm6 study (raw files `e7_*.json`, bundles `e7_bundle_v1{,_fixed,_merged}`, which the scripts
+now expect as `$PLF_WORK/xarm6_bundle_v1{,_fixed,_merged}`).
 
 ## License
 
